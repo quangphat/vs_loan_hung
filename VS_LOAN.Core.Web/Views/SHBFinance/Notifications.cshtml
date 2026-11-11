@@ -1,0 +1,68 @@
+@using System
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceNotificationPageModel
+@{
+    ViewBag.Title = "SHB Finance - Thông báo";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Thông báo</li></ul></div>
+    <div class="page-content">
+        <div class="shb-page-header">
+            <div><h3 class="shb-title"><i class="fa fa-bell"></i> Thông báo lead</h3><p class="shb-subtitle">Thông báo được tạo khi trạng thái lead thay đổi hoặc có lỗi khi gửi tới đối tác.</p></div>
+            <a class="btn btn-default" href="@Url.Action("Leads", "SHBFinance")"><i class="fa fa-arrow-left"></i> Quản lý lead</a>
+        </div>
+        <div class="row shb-stats"><div class="col-sm-4"><div class="shb-stat shb-stat-processing"><span class="shb-stat-icon"><i class="fa fa-bell"></i></span><span><strong>@Model.UnreadCount</strong><small>Thông báo chưa đọc</small></span></div></div><div class="col-sm-8"><div class="alert shb-notice"><i class="fa fa-shield"></i> Dữ liệu thông báo tuân theo cùng phạm vi lead: nhân viên chỉ thấy lead của mình, trưởng nhóm thấy team, Admin thấy toàn bộ.</div></div></div>
+
+        <div class="shb-card">
+            <div class="shb-card-body shb-filter-bar">
+                <form method="get" action="@Url.Action("Notifications", "SHBFinance")" class="form-inline">
+                    <div class="form-group"><label for="freeText">Tìm kiếm</label><input id="freeText" name="freeText" value="@Model.FreeText" class="form-control" placeholder="Mã lead, nội dung thông báo" /></div>
+                    <div class="form-group"><label for="isRead">Trạng thái đọc</label><select id="isRead" name="isRead" class="form-control"><option value="">Tất cả</option><option value="false" @(Model.IsRead.HasValue && !Model.IsRead.Value ? "selected" : "")>Chưa đọc</option><option value="true" @(Model.IsRead.HasValue && Model.IsRead.Value ? "selected" : "")>Đã đọc</option></select></div>
+                    <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i> Tìm kiếm</button>
+                    <a class="btn btn-default" href="@Url.Action("Notifications", "SHBFinance")">Xóa lọc</a>
+                </form>
+            </div>
+        </div>
+
+        <div class="shb-card">
+            <div class="shb-card-heading"><span>Danh sách thông báo</span><span class="shb-heading-count">@Model.Notifications.Count bản ghi</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover shb-table shb-notification-table">
+                    <thead><tr><th>Thời gian</th><th>Lead</th><th>Nội dung</th><th>Trạng thái</th><th></th></tr></thead>
+                    <tbody>
+                    @if (Model.Notifications.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center shb-empty"><i class="fa fa-bell-o"></i><br />Chưa có thông báo phù hợp.</td></tr>
+                    }
+                    @foreach (var item in Model.Notifications)
+                    {
+                        <tr class="@(item.IsRead ? "shb-notification-read" : "shb-notification-unread")">
+                            <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td>@if (item.LeadId.HasValue) { <a href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.LeadId.Value })">@item.LeadCode</a><small>Đối tác: @item.TsLeadId</small> } else { <span>Hệ thống</span> }</td>
+                            <td><strong>@item.Title</strong><small>@item.Message</small></td>
+                            <td><span class="shb-status">@item.Type</span></td>
+                            <td class="text-right">@if (!item.IsRead) { <button type="button" class="btn btn-xs btn-default js-mark-read" data-id="@item.Id"><i class="fa fa-check"></i> Đã đọc</button> }</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript">
+    (function () {
+        $('.js-mark-read').on('click', function () {
+            var button = $(this), id = button.data('id');
+            button.prop('disabled', true);
+            $.post('@Url.Action("MarkNotificationRead", "SHBFinance")', { id: id }).done(function (result) {
+                if (result && result.success) window.location.reload();
+                else { alert(result && result.code ? result.code : 'Không thể cập nhật thông báo.'); button.prop('disabled', false); }
+            }).fail(function () { alert('Không thể kết nối máy chủ.'); button.prop('disabled', false); });
+        });
+    })();
+</script>

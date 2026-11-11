@@ -1,0 +1,139 @@
+﻿@{
+    ViewBag.Title = "SHB Finance - Gửi quality lead";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">
+    SetActiveMenu('@ViewBag.formindex', 2);
+</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-caret-right"></i> SHB Finance</li><li class="active">Gửi quality lead</li></ul></div>
+    <div class="page-content">
+        <h3 class="shb-title"><i class="fa fa-paper-plane"></i> Gửi quality lead</h3>
+        <p class="shb-subtitle">Tạo payload gửi lead TQL vào luồng telesale (sendtql).</p>
+        <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Màn hình hiện hỗ trợ nhập liệu và xem JSON. Chưa gửi dữ liệu tới SHB Finance; cần tích hợp API phía máy chủ để gửi thật.</div>
+        <form id="leadForm" novalidate>
+            <div class="row">
+                <div class="col-md-7">
+                    <div class="shb-card">
+                        <div class="shb-card-heading">Thông tin khách hàng</div>
+                        <div class="shb-card-body">
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadName">Họ và tên <span class="shb-required">*</span></label><input id="leadName" name="fullName" class="form-control" required /></div>
+                                <div class="col-sm-6 form-group"><label for="leadNationalId">CMND/CCCD <span class="shb-required">*</span></label><input id="leadNationalId" name="nationalId" class="form-control" required /></div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadPhone">Số điện thoại <span class="shb-required">*</span></label><input id="leadPhone" name="phoneNumber" class="form-control" required /></div>
+                                <div class="col-sm-6 form-group"><label for="leadSex">Giới tính</label><select id="leadSex" name="sex" class="form-control"><option value="">Không chọn</option><option value="M">Nam (M)</option><option value="F">Nữ (F)</option></select></div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadDob">Ngày sinh</label><input id="leadDob" name="dateOfBirth" type="date" class="form-control" /></div>
+                                <div class="col-sm-6 form-group"><label for="leadIssueDate">Ngày cấp giấy tờ</label><input id="leadIssueDate" name="issueDate" type="date" class="form-control" /></div>
+                            </div>
+                            <div class="form-group"><label for="leadIssuePlace">Nơi cấp giấy tờ</label><input id="leadIssuePlace" name="issuePlace" class="form-control" /></div>
+                            <div class="form-group"><label for="leadAddress">Địa chỉ <span class="shb-required">*</span></label><input id="leadAddress" name="address" class="form-control" required /></div>
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadProvince">Mã tỉnh/thành <span class="shb-required">*</span></label><input id="leadProvince" name="province" class="form-control" required /></div>
+                                <div class="col-sm-6 form-group"><label for="leadDistrict">Mã quận/huyện <span class="shb-required">*</span></label><input id="leadDistrict" name="district" class="form-control" required /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shb-card">
+                        <div class="shb-card-heading">Thông tin khoản vay và sản phẩm</div>
+                        <div class="shb-card-body">
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadAmount">Số tiền đề xuất <span class="shb-required">*</span></label><input id="leadAmount" name="loanAmtPropose" type="number" min="0" step="any" class="form-control" required /></div>
+                                <div class="col-sm-6 form-group"><label for="leadTerm">Kỳ hạn vay (tháng)</label><input id="leadTerm" name="loanTerm" type="number" min="1" class="form-control" /></div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-6 form-group"><label for="leadProduct">Mã sản phẩm <span class="shb-required">*</span></label><input id="leadProduct" name="productCode" class="form-control" required /></div>
+                                <div class="col-sm-6 form-group"><label for="leadIncome">Mức thu nhập</label><input id="leadIncome" name="incomeLevel" type="number" min="0" class="form-control" /></div>
+                            </div>
+                            <div class="form-group"><label for="leadNote">Ghi chú sale</label><textarea id="leadNote" name="saleNote" class="form-control" rows="2"></textarea></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <div class="shb-card">
+                        <div class="shb-card-heading">Nguồn lead và nhân viên sale</div>
+                        <div class="shb-card-body">
+                            <div class="form-group"><label for="leadSource">Mã nguồn (source) <span class="shb-required">*</span></label><input id="leadSource" name="source" class="form-control" placeholder="Mã do SHB Finance cung cấp" required /></div>
+                            <div class="form-group"><label for="leadId">Lead ID phía đối tác <span class="shb-required">*</span></label><input id="leadId" name="tsLeadId" type="number" min="1" class="form-control" required /></div>
+                            <div class="form-group"><label for="saleUser">Tài khoản sale SHB Finance <span class="shb-required">*</span></label><input id="saleUser" name="saleUser" class="form-control" required /></div>
+                            <div class="form-group"><label for="saleMobile">Điện thoại sale</label><input id="saleMobile" name="saleMobile" class="form-control" /></div>
+                            <div class="form-group"><label for="saleCode">Mã sale</label><input id="saleCode" name="saleCode" class="form-control" /></div>
+                            <div class="form-group"><label for="saleName">Tên sale</label><input id="saleName" name="saleName" class="form-control" /></div>
+                            <div class="form-group"><label for="teamLeadSale">Quản lý sale</label><input id="teamLeadSale" name="teamLeadSale" class="form-control" /></div>
+                            <div class="form-group"><label for="scoreRange">Dải điểm</label><input id="scoreRange" name="scoreRange" class="form-control" /></div>
+                            <div class="form-group"><label for="telcoCode">Mã nhà mạng</label><input id="telcoCode" name="telcoCode" class="form-control" /></div>
+                            <div class="form-group"><label for="leadTimestamp">Thời điểm gửi</label><input id="leadTimestamp" name="timestamp" class="form-control" placeholder="yyyy-MM-dd'T'HH:mm:ss.SSSZ" /></div>
+                            <div class="form-group"><label for="leadMetadata">Metadata (JSON object)</label><textarea id="leadMetadata" class="form-control" rows="2" placeholder="{}"></textarea></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" type="submit"><i class="fa fa-code"></i> Tạo JSON request</button>
+                    <button class="btn btn-default" type="reset">Xóa dữ liệu</button>
+                </div>
+            </div>
+        </form>
+        <div class="shb-card">
+            <div class="shb-card-heading">Payload xem trước</div>
+            <div class="shb-card-body"><pre id="leadPayload" class="shb-output">Nhập thông tin bắt buộc và chọn “Tạo JSON request”.</pre><div><strong>POST</strong><code class="shb-endpoint">/crm/ts/v1/sendtql</code></div></div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        function value(id) { return $.trim($('#' + id).val() || ''); }
+        $('#leadForm').on('submit', function (event) {
+            event.preventDefault();
+            var required = ['leadSource', 'leadId', 'leadName', 'leadNationalId', 'leadPhone', 'leadAmount', 'saleUser', 'leadAddress', 'leadProvince', 'leadDistrict', 'leadProduct'];
+            for (var i = 0; i < required.length; i++) {
+                if (!value(required[i])) {
+                    $('#' + required[i]).focus();
+                    alert('Vui lòng nhập đầy đủ các trường bắt buộc (*).');
+                    return;
+                }
+            }
+            var metadata = {};
+            if (value('leadMetadata')) {
+                try { metadata = JSON.parse(value('leadMetadata')); }
+                catch (error) { alert('Metadata phải là JSON hợp lệ.'); return; }
+                if (metadata === null || Array.isArray(metadata) || typeof metadata !== 'object') {
+                    alert('Metadata phải là một JSON object.');
+                    return;
+                }
+            }
+            var payload = {
+                flowName: 'telesale',
+                source: value('leadSource'),
+                tsLeadId: Number(value('leadId')),
+                fullName: value('leadName'),
+                nationalId: value('leadNationalId'),
+                issueDate: value('leadIssueDate'),
+                issuePlace: value('leadIssuePlace'),
+                sex: value('leadSex'),
+                dateOfBirth: value('leadDob'),
+                phoneNumber: value('leadPhone'),
+                loanAmtPropose: Number(value('leadAmount')),
+                loanTerm: value('leadTerm') ? Number(value('leadTerm')) : null,
+                saleMobile: value('saleMobile'),
+                saleUser: value('saleUser'),
+                saleCode: value('saleCode'),
+                saleName: value('saleName'),
+                teamLeadSale: value('teamLeadSale'),
+                saleNote: value('leadNote'),
+                address: value('leadAddress'),
+                province: value('leadProvince'),
+                district: value('leadDistrict'),
+                scoreRange: value('scoreRange'),
+                productCode: value('leadProduct'),
+                telcoCode: value('telcoCode'),
+                incomeLevel: value('leadIncome') ? Number(value('leadIncome')) : null,
+                metadata: metadata,
+                timestamp: value('leadTimestamp')
+            };
+            $('#leadPayload').text(JSON.stringify(payload, null, 2));
+        });
+        $('#leadForm').on('reset', function () { $('#leadPayload').text('Nhập thông tin bắt buộc và chọn “Tạo JSON request”.'); });
+    })();
+</script>

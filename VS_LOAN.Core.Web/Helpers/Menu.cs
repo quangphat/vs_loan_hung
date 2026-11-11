@@ -123,12 +123,6 @@ namespace VS_LOAN.Core.Web.Helpers
                         new SiteMenuItem("Giới thiệu","",IndexMenu.M_0_1,ControllerRoles.Roles["home_about"]._href,new int[] { (int)QuyenIndex.Public }),
                         //new SiteMenuItem("Hướng dẫn sử dụng","",IndexMenu.M_0_2,"#",new int[] { (int)QuyenIndex.Public }),
                         new SiteMenuItem("Phiên bản","",IndexMenu.M_0_2,ControllerRoles.Roles["home_version"]._href,new int[] { (int)QuyenIndex.Public }),
-                    new SiteMenuItem("Tạo hồ sơ","menu-icon hs",IndexMenu.M_1,ControllerRoles.Roles["profile_addnew"]._href,new int[] { }),
-                        new SiteMenuItem("Tạo mới","", IndexMenu.M_1_1,ControllerRoles.Roles["profile_addnew"]._href,ControllerRoles.Roles["profile_addnew"]._mangChucNang), // 1.1   
-                        //new SiteMenuItem("Hồ sơ của tôi","", IndexMenu.M_1_2,HoSoController.LstRole["Index"]._href,HoSoController.LstRole["Index"]._mangChucNang), // 1.1 
-                    new SiteMenuItem("Quản lý hồ sơ","menu-icon qlhs",IndexMenu.M_2,"#",new int[] { }),
-                        new SiteMenuItem("Danh sách hồ sơ","", IndexMenu.M_2_2,ControllerRoles.Roles["profile_list"]._href, ControllerRoles.Roles["profile_list"]._mangChucNang), // 1.3     
-                        new SiteMenuItem("Duyệt hồ sơ","", IndexMenu.M_2_3,ControllerRoles.Roles["profile_approve"]._href, ControllerRoles.Roles["profile_approve"]._mangChucNang) ,// 1.2  
                     new SiteMenuItem("Check Duplicate","menu-icon duplicate",IndexMenu.M_5,"#",new int[] { }),
                         new SiteMenuItem("Tạo mới","", IndexMenu.M_5_1,ControllerRoles.Roles["checkdup_addnew"]._href, ControllerRoles.Roles["checkdup_addnew"]._mangChucNang), // 1.3     
                         new SiteMenuItem("Danh sách","", IndexMenu.M_5_2,ControllerRoles.Roles["checkdup_list"]._href, ControllerRoles.Roles["checkdup_list"]._mangChucNang), // 1.2  
@@ -136,15 +130,26 @@ namespace VS_LOAN.Core.Web.Helpers
                         new SiteMenuItem("Tạo mới","", IndexMenu.M_8_1,ControllerRoles.Roles["company_addnew"]._href, ControllerRoles.Roles["company_addnew"]._mangChucNang), // 1.3     
                         new SiteMenuItem("Danh sách","", IndexMenu.M_8_2,ControllerRoles.Roles["company_list"]._href, ControllerRoles.Roles["company_list"]._mangChucNang), // 1.2  
             };
+            var shbMenu = new List<SiteMenuItem>
+            {
+                new SiteMenuItem("SHB Finance", "menu-icon fa fa-exchange", IndexMenu.M_14, "#", new int[] { }),
+                new SiteMenuItem("Danh sách lead", "", IndexMenu.M_14_1, ControllerRoles.Roles["shb_leads"]._href, ControllerRoles.Roles["shb_leads"]._mangChucNang),
+                new SiteMenuItem("Nhập lead", "", IndexMenu.M_14_2, ControllerRoles.Roles["shb_createlead"]._href, ControllerRoles.Roles["shb_createlead"]._mangChucNang),
+                new SiteMenuItem("Nhật ký API", "", IndexMenu.M_14_6, ControllerRoles.Roles["shb_apilogs"]._href, ControllerRoles.Roles["shb_apilogs"]._mangChucNang),
+                new SiteMenuItem("Thông báo", "", IndexMenu.M_14_7, ControllerRoles.Roles["shb_notifications"]._href, ControllerRoles.Roles["shb_notifications"]._mangChucNang)
+            };
+            if (GlobalData.User.UserType == (int)UserTypeEnum.Admin)
+            {
+                shbMenu.Add(new SiteMenuItem("Cấu hình kết nối", "", IndexMenu.M_14_3, ControllerRoles.Roles["shb_settings"]._href, ControllerRoles.Roles["shb_settings"]._mangChucNang));
+                shbMenu.Add(new SiteMenuItem("Đồng bộ địa bàn", "", IndexMenu.M_14_4, ControllerRoles.Roles["shb_locations"]._href, ControllerRoles.Roles["shb_locations"]._mangChucNang));
+            }
+            _siteMenu = _siteMenu.Concat(shbMenu).ToList();
             List<SiteMenuItem> siteMenuAdmin = new List<SiteMenuItem>
             {
                   new SiteMenuItem("Tổ nhóm","menu-icon group",IndexMenu.M_3,"#",new int[] { }),
                         new SiteMenuItem("Tạo mới","", IndexMenu.M_3_1,ControllerRoles.Roles["team_addnew"]._href, ControllerRoles.Roles["team_addnew"]._mangChucNang), // 1.3     
                         new SiteMenuItem("Quản lý tổ nhóm","", IndexMenu.M_3_2,ControllerRoles.Roles["team_list"]._href,ControllerRoles.Roles["team_list"]._mangChucNang), // 1.3     
                         new SiteMenuItem("Cấu hình duyệt","", IndexMenu.M_3_3,ControllerRoles.Roles["team_config"]._href, ControllerRoles.Roles["team_config"]._mangChucNang), // 1.3     
-                    new SiteMenuItem("Nhập mã APP","menu-icon sanpham",IndexMenu.M_4,"#",new int[] { }),
-                        new SiteMenuItem("Quản lý mã APP","", IndexMenu.M_4_1,ControllerRoles.Roles["product_list"]._href, ControllerRoles.Roles["product_list"]._mangChucNang), // 1.3     
-                        new SiteMenuItem("Import","", IndexMenu.M_4_2,ControllerRoles.Roles["product_import"]._href, ControllerRoles.Roles["product_import"]._mangChucNang) ,// 1.3  
                     new SiteMenuItem("Nhân sự","menu-icon employee",IndexMenu.M_6,ControllerRoles.Roles["employee_list"]._href,new int[] { }),
                         new SiteMenuItem("Thêm mới","", IndexMenu.M_6_1,ControllerRoles.Roles["employee_add"]._href,ControllerRoles.Roles["employee_add"]._mangChucNang) // 1.3  
             };

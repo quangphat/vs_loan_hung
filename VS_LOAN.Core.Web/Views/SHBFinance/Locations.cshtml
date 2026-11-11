@@ -1,0 +1,19 @@
+﻿@using VS_LOAN.Core.Entity.Model
+@using System
+@model ShbFinanceLocationsPageModel
+@{
+    ViewBag.Title = "SHB Finance - Đồng bộ địa bàn";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+<div class="main-content-inner shb-page"><div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Đồng bộ địa bàn</li></ul></div><div class="page-content">
+    <div class="shb-page-header"><div><h3 class="shb-title"><i class="fa fa-map-marker"></i> Đồng bộ tỉnh/thành, quận/huyện</h3><p class="shb-subtitle">Admin kéo dữ liệu từ API về và thay thế dữ liệu trong database; mọi dropdown lead chỉ đọc từ database.</p></div><a href="@Url.Action("Settings", "SHBFinance")" class="btn btn-default"><i class="fa fa-cog"></i> Cấu hình API</a></div>
+    <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Đồng bộ gọi API type 1 để lấy tỉnh/thành và type 2 theo từng tỉnh để lấy quận/huyện. Trong thời gian đồng bộ, dữ liệu cũ chỉ được thay thế sau khi API trả về thành công.</div>
+    <div class="shb-card"><div class="shb-card-body"><div class="row"><div class="col-sm-6 form-group"><label>Môi trường gọi API</label><p class="form-control-static"><i class="fa fa-check-circle text-success"></i> Cấu hình đang active trong màn hình Cấu hình API</p><small class="help-block">Hệ thống tự sử dụng môi trường được đánh dấu active.</small></div><div class="col-sm-6 form-group shb-sync-action"><button type="button" id="syncLocations" class="btn btn-primary"><i class="fa fa-refresh"></i> Đồng bộ ngay</button><span id="syncMessage" class="shb-inline-message"></span></div></div></div></div>
+    <div class="row shb-stats">@foreach (var item in Model.Counts) { <div class="col-sm-3"><div class="shb-stat shb-stat-total"><span class="shb-stat-icon"><i class="fa @(item.LocationType == 1 ? "fa-map-marker" : "fa-building-o")"></i></span><span><strong>@item.Total</strong><small>@(item.LocationType == 1 ? "Tỉnh/thành" : "Quận/huyện")</small></span></div></div> }</div>
+    <div class="shb-card"><div class="shb-card-heading">Tỉnh/thành đang có trong database <span class="shb-heading-count">@Model.Provinces.Count bản ghi</span></div><div class="table-responsive"><table class="table table-hover shb-table"><thead><tr><th>Mã</th><th>Tên</th><th>Loại</th><th>Vùng</th></tr></thead><tbody>@if (Model.Provinces.Count == 0) { <tr><td colspan="4" class="text-center shb-empty">Chưa có dữ liệu. Hãy đồng bộ từ API.</td></tr> } @foreach (var item in Model.Provinces) { <tr><td>@item.Code</td><td>@item.Name</td><td>@item.Type</td><td>@item.Region</td></tr> }</tbody></table></div></div>
+</div></div>
+<script type="text/javascript">
+    $('#syncLocations').on('click', function () { var button = $(this), message = $('#syncMessage'); if (!confirm('Đồng bộ lại toàn bộ tỉnh/thành và quận/huyện?')) return; button.prop('disabled', true); message.removeClass('text-danger text-success').text(' Đang gọi API...'); $.post('@Url.Action("SyncLocations", "SHBFinance")').done(function (result) { message.addClass(result && result.success ? 'text-success' : 'text-danger').text(' ' + (result && result.code ? result.code : 'Không có phản hồi.')); if (result && result.success) setTimeout(function () { window.location.reload(); }, 800); }).fail(function () { message.addClass('text-danger').text(' Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false); }); });
+</script>

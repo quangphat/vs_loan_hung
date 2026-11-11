@@ -18,6 +18,7 @@ namespace VS_LOAN.Core.Web
 
     public class MvcApplication : System.Web.HttpApplication
     {
+        private static ShbFinanceStatusPollingService ShbFinanceStatusPolling;
 
         protected void Application_Start()
         {
@@ -39,6 +40,17 @@ namespace VS_LOAN.Core.Web
             //RouteConfig.Register();
             BundleConfig.RegisterBundles(BundleTable.Bundles);
 
+            try
+            {
+                ShbFinanceRepository.EnsureDatabase();
+                ShbFinanceStatusPolling = new ShbFinanceStatusPollingService();
+                ShbFinanceStatusPolling.Start();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("SHB Finance database initialization failed: " + ex);
+            }
+
             ModelBinders.Binders.Add(typeof(DateTime), new DateTimeModelBinder());
             ModelBinders.Binders.Add(typeof(DateTime?), new DateTimeModelBinder());
 
@@ -54,6 +66,15 @@ namespace VS_LOAN.Core.Web
 
         void Application_EndRequest(object sender, EventArgs e)
         {
+        }
+
+        protected void Application_End()
+        {
+            if (ShbFinanceStatusPolling != null)
+            {
+                ShbFinanceStatusPolling.Dispose();
+                ShbFinanceStatusPolling = null;
+            }
         }
 
     }

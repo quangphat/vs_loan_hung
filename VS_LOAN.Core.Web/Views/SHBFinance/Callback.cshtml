@@ -1,0 +1,56 @@
+﻿@{
+    ViewBag.Title = "SHB Finance - Nhận callback";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">
+    SetActiveMenu('@ViewBag.formindex', 2);
+</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-caret-right"></i> SHB Finance</li><li class="active">Callback trạng thái</li></ul></div>
+    <div class="page-content">
+        <h3 class="shb-title"><i class="fa fa-bell"></i> Nhận thông báo trạng thái lead</h3>
+        <p class="shb-subtitle">Theo dõi cấu hình webhook do đối tác cung cấp để nhận trạng thái từ SHB Finance.</p>
+        <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Ứng dụng đã cung cấp endpoint nhận callback: <code>@Url.Action("ReceiveCallback", "SHBFinance", null, Request.Url == null ? "https" : Request.Url.Scheme)</code>. Admin có thể cấu hình Callback token ở màn hình Cấu hình kết nối.</div>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Thông tin endpoint đối tác</div>
+                    <div class="shb-card-body">
+                        <div class="form-group"><label for="callbackUrl">URL callback</label><input id="callbackUrl" class="form-control" placeholder="https://your-domain/api/shb/lead-status" /></div>
+                        <div class="form-group"><label>Method / Content-Type</label><input class="form-control" readonly value="POST / application/json" /></div>
+                        <div class="form-group"><label>Authorization theo đặc tả</label><input class="form-control" readonly value="****** (thống nhất với SHB Finance)" /></div>
+                        <div class="form-group"><label>Phản hồi thành công</label><pre>{
+  "status": "200",
+  "message": "Thành Công",
+  "timestamp": "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+}</pre></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Trạng thái có thể nhận</div>
+                    <div class="shb-card-body">
+                        <div><span class="shb-status">COURIER_RETURN</span> Hồ sơ bị courier trả về</div>
+                        <div><span class="shb-status">COURIER_NOTIFICATION</span> Courier thông báo bổ sung hồ sơ</div>
+                        <div><span class="shb-status">SALE_INIT</span> Hồ sơ được tạo trên LOS</div>
+                        <div><span class="shb-status">APPROVING</span> Sale cần bổ sung thông tin</div>
+                    </div>
+                </div>
+                <div class="shb-card">
+                    <div class="shb-card-heading">Payload mẫu</div>
+                    <div class="shb-card-body">
+                        <pre id="callbackPayload">{
+  "leadId": "65309",
+  "leadStatus": "APPROVING",
+  "returnDate": "2019-09-18T08:17:17.471+0700",
+  "note": "note"
+}</pre>
+                        <p class="text-muted">Các trường bắt buộc: leadId, leadStatus, returnDate. note không bắt buộc.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

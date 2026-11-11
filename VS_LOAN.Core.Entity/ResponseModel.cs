@@ -25,5 +25,14 @@ namespace VS_LOAN.Core.Entity
         public T Data { get; set; }
         public HttpStatusCode Code { get; set; }
         public string ExceptionMessage { get; set; }
+        public string RequestUrl { get; set; }
+        public string RequestMethod { get; set; }
+        public string RequestHeaders { get; set; }
+        public string RequestBody { get; set; }
+        public string ResponseHeaders { get; set; }
+        public string ResponseBody { get; set; }
+        public DateTime StartedAt { get; set; }
+        public DateTime CompletedAt { get; set; }
+        public long DurationMs { get; set; }
     }
 }

@@ -1,0 +1,113 @@
+﻿@using System
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceLeadListModel
+@{
+    ViewBag.Title = "SHB Finance - Quản lý lead";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs">
+        <ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Quản lý lead</li></ul>
+    </div>
+    <div class="page-content">
+        <div class="shb-page-header">
+            <div>
+                <h3 class="shb-title"><i class="fa fa-users"></i> Quản lý lead</h3>
+                <p class="shb-subtitle">Nhập, theo dõi và kiểm soát trạng thái lead theo đúng phạm vi được phân quyền.</p>
+            </div>
+            <a class="btn btn-primary" href="@Url.Action("CreateLead", "SHBFinance")"><i class="fa fa-plus"></i> Nhập lead</a>
+        </div>
+        @if (TempData["ShbFinanceMessage"] != null)
+        {
+            <div class="alert alert-success"><i class="fa fa-check-circle"></i> @TempData["ShbFinanceMessage"]</div>
+        }
+        @if (TempData["ShbFinanceError"] != null)
+        {
+            <div class="alert alert-danger"><i class="fa fa-warning"></i> @TempData["ShbFinanceError"]</div>
+        }
+
+        <div class="row shb-stats">
+            <div class="col-sm-3"><div class="shb-stat shb-stat-total"><span class="shb-stat-icon"><i class="fa fa-list"></i></span><span><strong>@Model.Total</strong><small>Tổng lead trong phạm vi</small></span></div></div>
+            <div class="col-sm-3"><div class="shb-stat shb-stat-draft"><span class="shb-stat-icon"><i class="fa fa-pencil"></i></span><span><strong>@Model.DraftCount</strong><small>Chờ admin đẩy</small></span></div></div>
+            <div class="col-sm-3"><div class="shb-stat shb-stat-processing"><span class="shb-stat-icon"><i class="fa fa-refresh"></i></span><span><strong>@Model.ProcessingCount</strong><small>Đang xử lý</small></span></div></div>
+            <div class="col-sm-3"><div class="shb-stat shb-stat-completed"><span class="shb-stat-icon"><i class="fa fa-check"></i></span><span><strong>@Model.CompletedCount</strong><small>Đã hoàn tất</small></span></div></div>
+        </div>
+
+        <div class="shb-card">
+            <div class="shb-card-body shb-filter-bar">
+                <form method="get" action="@Url.Action("Leads", "SHBFinance")" class="form-inline">
+                    <div class="form-group"><label for="freeText">Tìm kiếm</label><input id="freeText" name="freeText" value="@Model.FreeText" class="form-control" placeholder="Tên, SĐT, CMND/CCCD, mã lead" /></div>
+                    <div class="form-group"><label for="status">Trạng thái</label><select id="status" name="status" class="form-control"><option value="">Tất cả trạng thái</option><option value="DRAFT" @(Model.Status == "DRAFT" ? "selected" : "")>DRAFT - Chờ đẩy</option><option value="UPLOADED" @(Model.Status == "UPLOADED" ? "selected" : "")>UPLOADED</option><option value="APPROVING" @(Model.Status == "APPROVING" ? "selected" : "")>APPROVING</option><option value="APPROVED" @(Model.Status == "APPROVED" ? "selected" : "")>APPROVED</option><option value="DISBURSMENT" @(Model.Status == "DISBURSMENT" ? "selected" : "")>DISBURSMENT</option><option value="REJECT" @(Model.Status == "REJECT" ? "selected" : "")>REJECT</option><option value="ERROR" @(Model.Status == "ERROR" ? "selected" : "")>ERROR</option></select></div>
+                    <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i> Lọc</button>
+                    <a class="btn btn-default" href="@Url.Action("Leads", "SHBFinance")">Xóa lọc</a>
+                </form>
+                @if (Model.IsTeamLead)
+                {
+                    <span class="shb-scope-hint"><i class="fa fa-users"></i> Bạn đang xem lead của mình và các thành viên trong team.</span>
+                }
+                else if (!Model.IsAdmin)
+                {
+                    <span class="shb-scope-hint"><i class="fa fa-lock"></i> Bạn chỉ xem được lead do chính mình tạo.</span>
+                }
+                else
+                {
+                    <span class="shb-scope-hint"><i class="fa fa-shield"></i> Admin xem toàn bộ lead.</span>
+                }
+            </div>
+        </div>
+
+        <div class="shb-card">
+            <div class="shb-card-heading"><span>Danh sách lead</span><span class="shb-heading-count">@Model.Total bản ghi</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover shb-table shb-lead-table">
+                    <thead><tr><th>Mã lead</th><th>Khách hàng</th>@if (Model.IsAdmin || Model.IsTeamLead) { <th>Người tạo</th> }<th>Địa bàn</th><th>Khoản vay</th><th>Trạng thái</th><th>Note callback</th><th>Cập nhật</th><th class="text-right">Thao tác</th></tr></thead>
+                    <tbody>
+                    @if (Model.Leads.Count == 0)
+                    {
+                        <tr><td colspan="9" class="text-center shb-empty"><i class="fa fa-inbox"></i><br />Chưa có lead trong phạm vi của bạn.</td></tr>
+                    }
+                    @foreach (var item in Model.Leads)
+                    {
+                        var status = String.IsNullOrWhiteSpace(item.Status) ? "DRAFT" : item.Status;
+                        var maskedPhone = String.IsNullOrWhiteSpace(item.PhoneNumber) || item.PhoneNumber.Length < 4 ? item.PhoneNumber : "••••••" + item.PhoneNumber.Substring(item.PhoneNumber.Length - 4);
+                        var noteText = String.IsNullOrWhiteSpace(item.LatestNote) ? "-" : item.LatestNote;
+                        <tr>
+                            <td><a class="shb-lead-id" href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })">@item.LeadCode</a><small class="text-muted">Đối tác: @item.TsLeadId</small></td>
+                            <td><strong>@item.FullName</strong><small>@maskedPhone</small></td>
+                            @if (Model.IsAdmin || Model.IsTeamLead) { <td>@item.OwnerUserName</td> }
+                            <td>@(String.IsNullOrWhiteSpace(item.ProvinceName) ? item.Province : item.ProvinceName)<small>@(String.IsNullOrWhiteSpace(item.DistrictName) ? item.District : item.DistrictName)</small></td>
+                            <td>@item.LoanAmtPropose.ToString("N0")<small>@item.ProductCode / @(item.LoanTerm.HasValue ? item.LoanTerm.Value + " tháng" : "—")</small></td>
+                            <td><span class="shb-lead-status shb-status-@status.ToLowerInvariant()">@status</span>@if (!String.IsNullOrWhiteSpace(item.LastErrorMessage)) { <small class="shb-error-text">@item.LastErrorMessage</small> }</td>
+                            <td title="@noteText"><div style="max-width:220px; white-space:normal; word-break:break-word;">@noteText</div></td>
+                            <td>@item.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-right shb-actions">
+                                <a class="btn btn-xs btn-default" title="Xem chi tiết" href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })"><i class="fa fa-eye"></i></a>
+                                @if (!String.IsNullOrWhiteSpace(item.PartnerLeadId)) { <button type="button" class="btn btn-xs btn-info js-track" data-id="@item.Id" title="Cập nhật trạng thái"><i class="fa fa-refresh"></i></button> }
+                                @if (Model.IsAdmin && (status == "DRAFT" || status == "ERROR" || status == "REJECT" || status == "DUPLICATE")) { <button type="button" class="btn btn-xs btn-primary js-send" data-id="@item.Id" title="Đẩy sang đối tác"><i class="fa fa-paper-plane"></i></button> }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript">
+    (function () {
+        function callAction(url, id, button, successText, data) {
+            button.prop('disabled', true).addClass('disabled');
+            $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) {
+                if (result && result.success) { alert(result.code || successText); window.location.reload(); }
+                else { alert(result && result.code ? result.code : 'Thao tác thất bại.'); }
+            }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false).removeClass('disabled'); });
+        }
+        $('.js-track').on('click', function () { callAction('@Url.Action("Track", "SHBFinance")', $(this).data('id'), $(this), 'Đã cập nhật trạng thái.'); });
+        $('.js-send').on('click', function () {
+            if (confirm('Xác nhận đẩy lead này sang SHB Finance?')) callAction('@Url.Action("SendToPartner", "SHBFinance")', $(this).data('id'), $(this), 'Đã đẩy lead.');
+        });
+    })();
+</script>

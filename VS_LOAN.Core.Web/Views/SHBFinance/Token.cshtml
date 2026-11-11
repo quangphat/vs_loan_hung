@@ -1,0 +1,83 @@
+﻿@{
+    ViewBag.Title = "SHB Finance - Access Token";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">
+    SetActiveMenu('@ViewBag.formindex', 2);
+</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs">
+        <ul class="breadcrumb"><li><i class="fa fa-caret-right"></i> SHB Finance</li><li class="active">Lấy access token</li></ul>
+    </div>
+    <div class="page-content">
+        <h3 class="shb-title"><i class="fa fa-key"></i> Lấy access token</h3>
+        <p class="shb-subtitle">Cấp token OAuth2 theo luồng client_credentials để gọi API SHB Finance.</p>
+        <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Đây là giao diện xem cấu hình request. Consumer key/secret phải được cấu hình và xử lý ở máy chủ; không nhập hoặc lưu bí mật trong trình duyệt.</div>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Thông tin request</div>
+                    <div class="shb-card-body">
+                        <div class="form-group">
+                            <label for="tokenEnvironment">Môi trường</label>
+                            <select class="form-control" id="tokenEnvironment">
+                                <option value="https://sit-apigw.shbfinance.com.vn">SIT</option>
+                                <option value="https://apiuat.shbfinance.com.vn:8263">UAT</option>
+                                <option value="https://apigw.shbfinance.com.vn:8243">LIVE</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tokenExpiry">Thời hạn token (giây)</label>
+                            <input class="form-control" id="tokenExpiry" type="number" min="3600" max="922337203685477" value="3600" />
+                            <span class="help-block">Theo tài liệu: từ 3600 giây trở lên.</span>
+                        </div>
+                        <div><strong>Phương thức:</strong> POST &nbsp; <strong>Content-Type:</strong> application/x-www-form-urlencoded</div>
+                        <div><strong>Authorization:</strong> Basic Auth (credential cấu hình server-side)</div>
+                        <code class="shb-endpoint" id="tokenEndpoint"></code>
+                        <button class="btn btn-primary" type="button" id="previewToken"><i class="fa fa-code"></i> Xem cấu hình request</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Thông tin token trả về</div>
+                    <div class="shb-card-body">
+                        <div class="form-group"><label>access_token</label><input class="form-control" readonly placeholder="Chưa có response từ API" /></div>
+                        <div class="form-group"><label>token_type</label><input class="form-control" readonly placeholder="Bearer" /></div>
+                        <div class="form-group"><label>expires_in</label><input class="form-control" readonly placeholder="—" /></div>
+                        <div class="form-group"><label>scope</label><input class="form-control" readonly placeholder="—" /></div>
+                        <p class="text-muted">Token chỉ được hiển thị sau khi backend kết nối endpoint và nhận response thành công.</p>
+                    </div>
+                </div>
+                <div class="shb-card">
+                    <div class="shb-card-heading">Cấu hình được đặc tả</div>
+                    <div class="shb-card-body">
+                        <div><strong>grant_type:</strong> client_credentials</div>
+                        <div><strong>scope:</strong> device_partnerapp</div>
+                        <div><strong>validity_period:</strong> thời hạn yêu cầu</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        function updateEndpoint() {
+            var baseUrl = $('#tokenEnvironment').val();
+            var expiry = $('#tokenExpiry').val() || '3600';
+            $('#tokenEndpoint').text(baseUrl + '/token?grant_type=client_credentials&scope=device_partnerapp&validity_period=' + encodeURIComponent(expiry));
+        }
+        $('#tokenEnvironment, #tokenExpiry').on('change input', updateEndpoint);
+        $('#previewToken').on('click', function () {
+            var expiry = Number($('#tokenExpiry').val());
+            if (!expiry || expiry < 3600) {
+                alert('Thời hạn token phải từ 3600 giây trở lên.');
+                return;
+            }
+            updateEndpoint();
+        });
+        updateEndpoint();
+    })();
+</script>

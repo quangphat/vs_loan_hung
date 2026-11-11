@@ -1,0 +1,78 @@
+﻿@{
+    ViewBag.Title = "SHB Finance - Danh mục địa bàn";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">
+    SetActiveMenu('@ViewBag.formindex', 2);
+</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-caret-right"></i> SHB Finance</li><li class="active">Danh mục địa bàn</li></ul></div>
+    <div class="page-content">
+        <h3 class="shb-title"><i class="fa fa-map-marker"></i> Danh mục tỉnh/thành, quận/huyện, xã/phường</h3>
+        <p class="shb-subtitle">Tra cứu mã địa bàn theo type và mã đơn vị cấp trên.</p>
+        <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Màn hình tạo URL request theo đặc tả; dữ liệu địa bàn cần được lấy từ API khi backend tích hợp.</div>
+        <div class="row">
+            <div class="col-md-5">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Điều kiện tra cứu</div>
+                    <div class="shb-card-body">
+                        <div class="form-group"><label for="locationEnvironment">Môi trường</label><select id="locationEnvironment" class="form-control"><option value="https://sit-apigw.shbfinance.com.vn">SIT</option><option value="https://apiuat.shbfinance.com.vn:8263">UAT</option><option value="https://apigw.shbfinance.com.vn:8243">LIVE</option></select></div>
+                        <div class="form-group"><label for="locationType">Cấp địa bàn</label><select id="locationType" class="form-control"><option value="1">Tỉnh / thành phố</option><option value="2">Quận / huyện</option><option value="3">Xã / phường</option></select></div>
+                        <div class="form-group"><label for="locationCode">Mã cấp trên</label><input id="locationCode" class="form-control" placeholder="Tỉnh: 84 | Huyện: mã tỉnh | Xã: mã huyện" /><span class="help-block">Để trống để lấy toàn bộ danh sách theo cấp.</span></div>
+                        <div class="form-group"><label for="locationDate">Ngày truy vấn</label><input id="locationDate" type="date" class="form-control" /></div>
+                        <div><strong>Method:</strong> GET &nbsp; <strong>Content-Type:</strong> application/json</div>
+                        <code id="locationEndpoint" class="shb-endpoint">—</code>
+                        <button id="previewLocation" class="btn btn-primary" type="button"><i class="fa fa-code"></i> Tạo URL tra cứu</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Quy tắc chọn cấp</div>
+                    <div class="shb-card-body table-responsive">
+                        <table class="table table-bordered shb-table">
+                            <thead><tr><th>Type</th><th>Cấp</th><th>Mã cấp trên (code)</th></tr></thead>
+                            <tbody>
+                                <tr><td>1</td><td>Tỉnh / thành phố</td><td>84 (hoặc để trống lấy toàn bộ)</td></tr>
+                                <tr><td>2</td><td>Quận / huyện</td><td>Mã tỉnh</td></tr>
+                                <tr><td>3</td><td>Xã / phường</td><td>Mã quận / huyện</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="text-muted">Response gồm returnCode, returnMessage và result; mỗi địa bàn có code, parentCode, name, type, region.</p>
+                    </div>
+                </div>
+                <div class="shb-card">
+                    <div class="shb-card-heading">URL request</div>
+                    <div class="shb-card-body"><pre id="locationResult">Chọn điều kiện và bấm “Tạo URL tra cứu”.</pre></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        function updateLocationUrl() {
+            var baseUrl = $('#locationEnvironment').val();
+            var type = $('#locationType').val();
+            var code = $.trim($('#locationCode').val());
+            var dateQuery = $('#locationDate').val();
+            var url = baseUrl + '/los/lov/v1/location?type=' + encodeURIComponent(type) + '&code=' + encodeURIComponent(code) + '&dateQuery=' + encodeURIComponent(dateQuery);
+            $('#locationEndpoint').text(url);
+            return url;
+        }
+        $('#locationEnvironment, #locationType, #locationCode, #locationDate').on('change input', updateLocationUrl);
+        $('#locationType').on('change', function () {
+            var type = $(this).val();
+            $('#locationCode').attr('placeholder', type === '1' ? 'Tỉnh: 84 (hoặc để trống)' : (type === '2' ? 'Nhập mã tỉnh' : 'Nhập mã quận / huyện'));
+        });
+        $('#previewLocation').on('click', function () {
+            var url = updateLocationUrl();
+            $('#locationResult').text(url);
+        });
+        var today = new Date();
+        var localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+        $('#locationDate').val(localDate);
+        updateLocationUrl();
+    })();
+</script>

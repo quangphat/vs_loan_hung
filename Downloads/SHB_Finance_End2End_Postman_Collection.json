@@ -1,0 +1,301 @@
+{
+  "info": {
+    "_postman_id": "8d6c7f4e-3a91-4b8c-9a12-shbfinance-end2end",
+    "name": "SHB Finance - End2End Partner APIs",
+    "description": "Postman collection generated from the supplied SHB Finance End2End service specification. Includes token, send quality lead, partner callback (placeholder URL), track lead, and location lookup. Set collection/environment variables before running. The specification marks the partner callback URL as 'Partner cung cấp', so its URL is intentionally left as a configurable variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://sit-apigw.shbfinance.com.vn",
+      "type": "string"
+    },
+    {
+      "key": "consumer_key",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "consumer_secret",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token_expiry_seconds",
+      "value": "3600",
+      "type": "string"
+    },
+    {
+      "key": "partner_callback_url",
+      "value": "https://your-partner-host/your-callback-path",
+      "type": "string"
+    },
+    {
+      "key": "lead_id",
+      "value": "65309",
+      "type": "string"
+    },
+    {
+      "key": "location_code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "location_type",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "date_query",
+      "value": "2026-11-04",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Create access token",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{consumer_key}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{consumer_secret}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/token?grant_type=client_credentials&scope=device_partnerapp&validity_period={{token_expiry_seconds}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "key": "scope",
+                  "value": "device_partnerapp"
+                },
+                {
+                  "key": "validity_period",
+                  "value": "{{token_expiry_seconds}}"
+                }
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": []
+            },
+            "description": "Token endpoint. Basic Auth uses consumer_key / consumer_secret. The specification shows timeExpried as an input field and validity_period in the URL; this collection sends validity_period in the query as documented."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.access_token) {",
+                  "    pm.collectionVariables.set('access_token', data.access_token);",
+                  "    console.log('access_token saved to collection variable');",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Lead APIs",
+      "item": [
+        {
+          "name": "Send quality lead (sendtql)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/ts/v1/sendtql",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "crm",
+                "ts",
+                "v1",
+                "sendtql"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flowName\": \"telesale\",\n  \"source\": \"TS_FST\",\n  \"tsLeadId\": \"123456\",\n  \"fullName\": \"Nguyễn Văn B\",\n  \"nationalId\": \"151600789\",\n  \"issueDate\": \"2013-09-14\",\n  \"issuePlace\": \"Hà Nội\",\n  \"sex\": \"M\",\n  \"dateOfBirth\": \"1999-08-05\",\n  \"phoneNumber\": \"0926822866\",\n  \"loanAmtPropose\": 10000,\n  \"loanTerm\": 36,\n  \"saleMobile\": \"0934435000\",\n  \"saleUser\": \"maiphuongthuy\",\n  \"saleCode\": \"PTDT000001\",\n  \"saleName\": \"PHẠM THỊ THANH\",\n  \"teamLeadSale\": \"PHẠM THỊ THANH\",\n  \"saleNote\": \"Khách hàng cần tiền gấp để đi spa\",\n  \"address\": \"Tràng Tiền plaza\",\n  \"province\": \"01\",\n  \"district\": \"001\",\n  \"scoreRange\": \"\",\n  \"productCode\": \"CI01\",\n  \"telcoCode\": \"\",\n  \"incomeLevel\": 1,\n  \"metadata\": {},\n  \"timestamp\": \"2020-07-03T09:12:08.671+0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Required fields per specification include flowName, source, tsLeadId, nationalId, fullName, phoneNumber, loanAmtPropose, saleUser, address, province, district, productCode. Replace sample values with partner data. Document says source code is supplied by SHB Finance."
+          }
+        },
+        {
+          "name": "Track lead status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/crm/ts/v1/tracklead/{{lead_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "crm",
+                "ts",
+                "v1",
+                "tracklead",
+                "{{lead_id}}"
+              ]
+            },
+            "description": "lead_id is the SHB Finance CRM lead ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Partner callback",
+      "item": [
+        {
+          "name": "Receive lead status notification (partner endpoint)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{partner_callback_url}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leadId\": \"65309\",\n  \"leadStatus\": \"APPROVING\",\n  \"returnDate\": \"2019-09-18T08:17:17.471+0700\",\n  \"note\": \"note\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "This is an endpoint that the PARTNER must implement and provide to SHB Finance. The source document does not specify its URL. Configure partner_callback_url. The documented Bearer Token requirement is retained."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Reference data",
+      "item": [
+        {
+          "name": "Get provinces / districts / wards",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/los/lov/v1/location?type={{location_type}}&code={{location_code}}&dateQuery={{date_query}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "los",
+                "lov",
+                "v1",
+                "location"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "{{location_type}}",
+                  "description": "1=Province/city, 2=District, 3=Ward"
+                },
+                {
+                  "key": "code",
+                  "value": "{{location_code}}",
+                  "description": "Parent code. Province list uses 84; district uses province code; ward uses district code. Empty returns full list for type."
+                },
+                {
+                  "key": "dateQuery",
+                  "value": "{{date_query}}",
+                  "description": "YYYY-MM-DD"
+                }
+              ]
+            },
+            "description": "No Authorization requirement is shown in the specification for this endpoint. Set location_type=1 for provinces, 2 for districts, 3 for wards."
+          }
+        }
+      ]
+    }
+  ]
+}

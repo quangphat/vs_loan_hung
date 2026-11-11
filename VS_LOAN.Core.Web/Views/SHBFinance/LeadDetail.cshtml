@@ -1,0 +1,34 @@
+﻿@using System
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceLeadDetailModel
+@{
+    ViewBag.Title = "SHB Finance - Chi tiết lead";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var status = String.IsNullOrWhiteSpace(Model.Lead.Status) ? "DRAFT" : Model.Lead.Status;
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li><a href="@Url.Action("Leads", "SHBFinance")">Quản lý lead</a></li><li class="active">Chi tiết @Model.Lead.LeadCode</li></ul></div>
+    <div class="page-content">
+        <div class="shb-page-header"><div><h3 class="shb-title"><i class="fa fa-file-text-o"></i> @Model.Lead.LeadCode</h3><p class="shb-subtitle">Mã lead phía đối tác: <strong>@Model.Lead.TsLeadId</strong> · Người tạo: <strong>@Model.Lead.OwnerUserName</strong></p></div><div><a href="@Url.Action("Leads", "SHBFinance")" class="btn btn-default"><i class="fa fa-arrow-left"></i> Danh sách</a>@if (Model.CanEdit && (status == "DRAFT" || status == "ERROR")) { <a href="@Url.Action("EditLead", "SHBFinance", new { id = Model.Lead.Id })" class="btn btn-warning"><i class="fa fa-pencil"></i> Sửa lead</a> }@if (Model.IsAdmin && (status == "DRAFT" || status == "ERROR" || status == "REJECT" || status == "DUPLICATE")) { <button type="button" class="btn btn-primary js-send" data-id="@Model.Lead.Id"><i class="fa fa-paper-plane"></i> Đẩy sang đối tác</button> }@if (!String.IsNullOrWhiteSpace(Model.Lead.PartnerLeadId)) { <button type="button" class="btn btn-info js-track" data-id="@Model.Lead.Id"><i class="fa fa-refresh"></i> Cập nhật trạng thái</button> }</div></div>
+        @if (ViewBag.Message != null) { <div class="alert alert-success"><i class="fa fa-check-circle"></i> @ViewBag.Message</div> }
+        <div class="shb-detail-status"><div><small>Trạng thái hiện tại</small><span class="shb-lead-status shb-status-@status.ToLowerInvariant()">@status</span></div><div><small>SHB Finance leadId</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.PartnerLeadId) ? "Chưa có" : Model.Lead.PartnerLeadId)</strong></div><div><small>CRM ID</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.CrmId) ? "Chưa có" : Model.Lead.CrmId)</strong></div><div><small>App code</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.AppCode) ? "Chưa có" : Model.Lead.AppCode)</strong></div></div>
+        @if (!String.IsNullOrWhiteSpace(Model.Lead.LastErrorMessage)) { <div class="alert alert-danger"><i class="fa fa-warning"></i> @Model.Lead.LastErrorMessage</div> }
+        <div class="row">
+            <div class="col-md-8">
+                <div class="shb-card"><div class="shb-card-heading">Thông tin khách hàng</div><div class="shb-card-body shb-detail-grid"><div><small>Họ và tên</small><strong>@Model.Lead.FullName</strong></div><div><small>CMND/CCCD</small><strong>@Model.Lead.NationalId</strong></div><div><small>Số điện thoại</small><strong>@Model.Lead.PhoneNumber</strong></div><div><small>Giới tính</small><strong>@Model.Lead.Sex</strong></div><div><small>Ngày sinh</small><strong>@Model.Lead.DateOfBirth</strong></div><div><small>Ngày cấp</small><strong>@Model.Lead.IssueDate</strong></div><div><small>Nơi cấp</small><strong>@Model.Lead.IssuePlace</strong></div><div><small>Địa chỉ</small><strong>@Model.Lead.Address</strong></div><div><small>Tỉnh/thành</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.ProvinceName) ? Model.Lead.Province : Model.Lead.ProvinceName)</strong></div><div><small>Quận/huyện</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.DistrictName) ? Model.Lead.District : Model.Lead.DistrictName)</strong></div></div></div>
+                <div class="shb-card"><div class="shb-card-heading">Khoản vay và payload API</div><div class="shb-card-body shb-detail-grid"><div><small>Số tiền đề xuất</small><strong>@Model.Lead.LoanAmtPropose.ToString("N0")</strong></div><div><small>Kỳ hạn</small><strong>@(Model.Lead.LoanTerm.HasValue ? Model.Lead.LoanTerm.Value + " tháng" : "—")</strong></div><div><small>Sản phẩm</small><strong>@Model.Lead.ProductCode</strong></div><div><small>Nguồn</small><strong>@Model.Lead.Source</strong></div><div><small>Nhà mạng</small><strong>@Model.Lead.TelcoCode</strong></div><div><small>Thu nhập</small><strong>@Model.Lead.IncomeLevel</strong></div><div class="shb-detail-wide"><small>Ghi chú sale</small><strong>@Model.Lead.SaleNote</strong></div><div class="shb-detail-wide"><small>Metadata</small><pre class="shb-output">@Model.Lead.MetadataJson</pre></div></div></div>
+                <div class="shb-card"><div class="shb-card-heading">Thông tin sale gửi API</div><div class="shb-card-body shb-detail-grid"><div><small>Sale user</small><strong>@Model.Lead.SaleUser</strong></div><div><small>Điện thoại sale</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.SaleMobile) ? "Chưa có" : Model.Lead.SaleMobile)</strong></div><div><small>Mã sale</small><strong>@Model.Lead.SaleCode</strong></div><div><small>Tên sale</small><strong>@Model.Lead.SaleName</strong></div><div><small>Quản lý sale</small><strong>@(String.IsNullOrWhiteSpace(Model.Lead.TeamLeadSale) ? "Chưa có" : Model.Lead.TeamLeadSale)</strong></div><div><small>Timestamp</small><strong>@Model.Lead.Timestamp</strong></div></div></div>
+            </div>
+            <div class="col-md-4"><div class="shb-card"><div class="shb-card-heading">Lịch sử trạng thái</div><div class="shb-card-body"><ul class="shb-timeline">@foreach (var item in Model.History) { <li><span class="shb-timeline-dot"></span><div><strong>@item.Status</strong><small>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</small><p>@item.Note</p></div></li> }</ul></div></div></div>
+        </div>
+    </div>
+</div>
+<script type="text/javascript">
+    (function () {
+        function callAction(url, id, button, data) { button.prop('disabled', true); $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) { alert(result && result.code ? result.code : 'Đã xử lý.'); if (result && result.success) window.location.reload(); }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false); }); }
+        $('.js-track').on('click', function () { callAction('@Url.Action("Track", "SHBFinance")', $(this).data('id'), $(this)); });
+        $('.js-send').on('click', function () { if (confirm('Xác nhận đẩy lead này sang SHB Finance?')) callAction('@Url.Action("SendToPartner", "SHBFinance")', $(this).data('id'), $(this)); });
+    })();
+</script>

@@ -1,0 +1,9 @@
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Minimal Web Application target shim for environments with IIS Express but
+       without the Visual Studio ASP.NET Web Application workload. The project
+       already imports Microsoft.CSharp.targets, which owns compilation/output. -->
+  <PropertyGroup>
+    <WebProjectOutputDir Condition="'$(WebProjectOutputDir)' == ''">$(OutputPath)</WebProjectOutputDir>
+    <WebApplicationOutputDir Condition="'$(WebApplicationOutputDir)' == ''">$(OutputPath)</WebApplicationOutputDir>
+  </PropertyGroup>
+</Project>

@@ -74,6 +74,7 @@
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Configuration" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.ServiceModel" />
     <Reference Include="System.Transactions" />
@@ -157,6 +158,7 @@
     <Compile Include="RevokeDebtRepository.cs" />
     <Compile Include="SanPhamBLL.cs" />
     <Compile Include="SystemconfigRepository.cs" />
+    <Compile Include="ShbFinanceRepository.cs" />
     <Compile Include="TailieuRepository.cs" />
     <Compile Include="TrangThaiHoSoBLL.cs" />
     <Compile Include="UserPMBLL.cs" />

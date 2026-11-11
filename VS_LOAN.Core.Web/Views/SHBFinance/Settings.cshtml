@@ -1,0 +1,30 @@
+﻿@using System
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceSettingsPageModel
+@{
+    ViewBag.Title = "SHB Finance - Cấu hình kết nối";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+<div class="main-content-inner shb-page"><div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Cấu hình kết nối</li></ul></div><div class="page-content">
+    <div class="shb-page-header"><div><h3 class="shb-title"><i class="fa fa-cog"></i> Cấu hình môi trường</h3><p class="shb-subtitle">Chỉ Admin được xem và cập nhật thông tin kết nối tới SHB Finance.</p></div><a href="@Url.Action("Leads", "SHBFinance")" class="btn btn-default"><i class="fa fa-arrow-left"></i> Quản lý lead</a></div>
+    @if (TempData["ShbFinanceMessage"] != null) { <div class="alert alert-success"><i class="fa fa-check-circle"></i> @TempData["ShbFinanceMessage"]</div> }
+    @if (TempData["ShbFinanceError"] != null) { <div class="alert alert-danger"><i class="fa fa-warning"></i> @TempData["ShbFinanceError"]</div> }
+    <div class="alert shb-notice"><i class="fa fa-lock"></i> Consumer-secret không được hiển thị lại trên trình duyệt; khi lưu, secret được mã hóa ở server. Để giữ secret hiện tại, để trống ô secret.</div>
+    @foreach (var item in Model.Environments)
+    {
+        <div class="shb-card"><div class="shb-card-heading"><span><i class="fa fa-cloud"></i> @item.EnvironmentName</span><span class="label @(item.IsActive ? "label-success" : "label-default")">@(item.IsActive ? "Đang sử dụng" : "Tắt")</span></div><div class="shb-card-body">
+            @using (Html.BeginForm("SaveSettings", "SHBFinance", FormMethod.Post, new { @class = "shb-settings-form" }))
+            {
+                @Html.AntiForgeryToken()
+                @Html.Hidden("EnvironmentCode", item.EnvironmentCode)
+                @Html.Hidden("EnvironmentName", item.EnvironmentName)
+                <div class="row"><div class="col-md-3 form-group"><label>Môi trường</label><input class="form-control" value="@item.EnvironmentCode" readonly /></div><div class="col-md-9 form-group"><label>Base URL API <span class="shb-required">*</span></label><input name="BaseUrl" class="form-control" value="@item.BaseUrl" required /></div></div>
+                <div class="row"><div class="col-md-6 form-group"><label>Consumer-key</label><input name="ConsumerKey" class="form-control" value="@item.ConsumerKey" autocomplete="off" /></div><div class="col-md-6 form-group"><label>Consumer-secret</label><input name="ConsumerSecret" class="form-control" type="password" value="" placeholder="@(String.IsNullOrWhiteSpace(item.MaskedConsumerSecret) ? "Chưa cấu hình" : "Đã cấu hình — để trống để giữ nguyên")" autocomplete="new-password" /></div></div>
+                <div class="row"><div class="col-md-8 form-group"><label>Callback token (tùy chọn)</label><input name="CallbackToken" class="form-control" type="password" value="" placeholder="Để trống để giữ cấu hình hiện tại" autocomplete="new-password" /><small class="help-block">Nếu cấu hình, API callback sẽ kiểm tra Bearer token này.</small></div><div class="col-md-4 form-group"><label class="shb-checkbox-label"><input type="checkbox" name="IsActive" value="true" @(item.IsActive ? "checked" : "") /> Cho phép dùng môi trường này</label></div></div>
+                <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Lưu cấu hình @item.EnvironmentCode</button>
+            }
+        </div></div>
+    }
+</div></div>

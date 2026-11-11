@@ -181,6 +181,8 @@
     <Compile Include="Model\NhanVienInfoModel.cs" />
     <Compile Include="Model\NhanvienQuyenModel.cs" />
     <Compile Include="Model\SanPhamModel.cs" />
+    <Compile Include="Model\ShbFinanceLocation.cs" />
+    <Compile Include="Model\ShbFinanceLeadModels.cs" />
     <Compile Include="Model\SqlBaseModel.cs" />
     <Compile Include="Model\TaiLieuModel.cs" />
     <Compile Include="Model\UserPMModel.cs" />

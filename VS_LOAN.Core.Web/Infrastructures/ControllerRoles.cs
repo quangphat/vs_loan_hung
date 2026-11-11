@@ -36,6 +36,17 @@ namespace VS_LOAN.Core.Web.Infrastructures
              { "mcedit_list_temp", new ActionInfo{ _formindex = IndexMenu.M_9_5, _href = "MCredit/Temp", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
              { "mcedit_list", new ActionInfo{ _formindex = IndexMenu.M_9_6, _href = "MCredit/Index", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
              { "revoke_list", new ActionInfo{ _formindex = IndexMenu.M_10_1, _href = "Revoke/Index", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_token", new ActionInfo{ _formindex = IndexMenu.M_14_1, _href = "SHBFinance/Token", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_sendlead", new ActionInfo{ _formindex = IndexMenu.M_14_2, _href = "SHBFinance/SendLead", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_callback", new ActionInfo{ _formindex = IndexMenu.M_14_3, _href = "SHBFinance/Callback", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_tracklead", new ActionInfo{ _formindex = IndexMenu.M_14_4, _href = "SHBFinance/TrackLead", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_location", new ActionInfo{ _formindex = IndexMenu.M_14_5, _href = "SHBFinance/Location", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_leads", new ActionInfo{ _formindex = IndexMenu.M_14_1, _href = "SHBFinance/Leads", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_createlead", new ActionInfo{ _formindex = IndexMenu.M_14_2, _href = "SHBFinance/CreateLead", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_settings", new ActionInfo{ _formindex = IndexMenu.M_14_3, _href = "SHBFinance/Settings", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_locations", new ActionInfo{ _formindex = IndexMenu.M_14_4, _href = "SHBFinance/Locations", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_apilogs", new ActionInfo{ _formindex = IndexMenu.M_14_6, _href = "SHBFinance/ApiLogs", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_notifications", new ActionInfo{ _formindex = IndexMenu.M_14_7, _href = "SHBFinance/Notifications", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
         };
     }
 }

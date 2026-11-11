@@ -50,6 +50,7 @@
   <ItemGroup>
     <Compile Include="CoreApiClient.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ShbFinanceClient.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

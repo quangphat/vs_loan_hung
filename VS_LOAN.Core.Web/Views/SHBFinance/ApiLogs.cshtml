@@ -1,0 +1,68 @@
+@using System
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceApiLogPageModel
+@{
+    ViewBag.Title = "SHB Finance - Nhật ký API";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
+
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Nhật ký API</li></ul></div>
+    <div class="page-content">
+        <div class="shb-page-header">
+            <div><h3 class="shb-title"><i class="fa fa-history"></i> Nhật ký gọi API đối tác</h3><p class="shb-subtitle">Lưu request, response, HTTP status và thời gian xử lý để tra soát. Authorization/token luôn được che trong log.</p></div>
+            <a class="btn btn-default" href="@Url.Action("Leads", "SHBFinance")"><i class="fa fa-arrow-left"></i> Quản lý lead</a>
+        </div>
+        <div class="alert shb-notice"><i class="fa fa-lock"></i> @if (Model.IsAdmin) { <span>Admin xem toàn bộ nhật ký.</span> } else { <span>Bạn chỉ xem nhật ký của lead thuộc phạm vi dữ liệu được phân quyền.</span> }</div>
+
+        <div class="shb-card">
+            <div class="shb-card-body shb-filter-bar">
+                <form method="get" action="@Url.Action("ApiLogs", "SHBFinance")" class="form-inline">
+                    <div class="form-group"><label for="freeText">Tìm kiếm</label><input id="freeText" name="freeText" value="@Model.FreeText" class="form-control" placeholder="Mã lead, URL, nội dung lỗi" /></div>
+                    <div class="form-group"><label for="operation">Thao tác</label><select id="operation" name="operation" class="form-control"><option value="">Tất cả</option><option value="TOKEN" @(Model.Operation == "TOKEN" ? "selected" : "")>Lấy token</option><option value="SEND_LEAD" @(Model.Operation == "SEND_LEAD" ? "selected" : "")>Gửi lead</option><option value="TRACK_STATUS" @(Model.Operation == "TRACK_STATUS" ? "selected" : "")>Cập nhật trạng thái</option><option value="SYNC_PROVINCE" @(Model.Operation == "SYNC_PROVINCE" ? "selected" : "")>Đồng bộ tỉnh/thành</option><option value="SYNC_DISTRICT" @(Model.Operation == "SYNC_DISTRICT" ? "selected" : "")>Đồng bộ quận/huyện</option></select></div>
+                    <div class="form-group"><label for="fromDate">Từ ngày</label><input id="fromDate" name="fromDate" type="date" value="@(Model.FromDate.HasValue ? Model.FromDate.Value.ToString("yyyy-MM-dd") : "")" class="form-control" /></div>
+                    <div class="form-group"><label for="toDate">Đến ngày</label><input id="toDate" name="toDate" type="date" value="@(Model.ToDate.HasValue ? Model.ToDate.Value.ToString("yyyy-MM-dd") : "")" class="form-control" /></div>
+                    <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i> Tìm kiếm</button>
+                    <a class="btn btn-default" href="@Url.Action("ApiLogs", "SHBFinance")">Xóa lọc</a>
+                </form>
+            </div>
+        </div>
+
+        <div class="shb-card">
+            <div class="shb-card-heading"><span>Kết quả nhật ký</span><span class="shb-heading-count">@Model.Logs.Count bản ghi gần nhất</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover shb-table shb-api-log-table">
+                    <thead><tr><th>Thời gian</th><th>Lead</th><th>Thao tác</th><th>HTTP</th><th>Kết quả</th><th>Thời lượng</th><th>Chi tiết request/response</th></tr></thead>
+                    <tbody>
+                    @if (Model.Logs.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center shb-empty"><i class="fa fa-file-text-o"></i><br />Chưa có nhật ký phù hợp.</td></tr>
+                    }
+                    @foreach (var log in Model.Logs)
+                    {
+                        <tr>
+                            <td>@log.StartedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")<small>@log.EnvironmentCode · @log.CreatedByName</small></td>
+                            <td>@if (log.LeadId.HasValue) { <a href="@Url.Action("LeadDetail", "SHBFinance", new { id = log.LeadId.Value })">@log.LeadCode</a><small>Đối tác: @log.TsLeadId</small> } else { <span>Hệ thống</span> }</td>
+                            <td><span class="shb-status">@log.Operation</span><small>@log.HttpMethod @log.RequestUrl</small></td>
+                            <td>@(log.ResponseStatusCode.HasValue ? log.ResponseStatusCode.Value.ToString() : "—")</td>
+                            <td>@if (log.IsSuccess) { <span class="shb-log-success"><i class="fa fa-check-circle"></i> Thành công</span> } else { <span class="shb-log-failed"><i class="fa fa-times-circle"></i> Thất bại</span><small>@log.ErrorMessage</small> }</td>
+                            <td>@log.DurationMs ms</td>
+                            <td>
+                                <details class="shb-log-details">
+                                    <summary>Xem dữ liệu</summary>
+                                    <div><strong>Request headers</strong><pre>@log.RequestHeaders</pre></div>
+                                    <div><strong>Request body</strong><pre>@log.RequestBody</pre></div>
+                                    <div><strong>Response headers</strong><pre>@log.ResponseHeaders</pre></div>
+                                    <div><strong>Response body</strong><pre>@log.ResponseBody</pre></div>
+                                </details>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

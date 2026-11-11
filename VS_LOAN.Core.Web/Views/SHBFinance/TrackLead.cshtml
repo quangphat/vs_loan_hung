@@ -1,0 +1,81 @@
+﻿@{
+    ViewBag.Title = "SHB Finance - Tra cứu trạng thái lead";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<script type="text/javascript">
+    SetActiveMenu('@ViewBag.formindex', 2);
+</script>
+<div class="main-content-inner shb-page">
+    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-caret-right"></i> SHB Finance</li><li class="active">Tra cứu trạng thái lead</li></ul></div>
+    <div class="page-content">
+        <h3 class="shb-title"><i class="fa fa-search"></i> Tra cứu trạng thái lead</h3>
+        <p class="shb-subtitle">Truy vấn lead bằng mã lead do hệ thống CRM SHB Finance ghi nhận.</p>
+        <div class="alert shb-notice"><i class="fa fa-info-circle"></i> Nhập mã lead để xem trước URL truy vấn. Kết quả CRM chỉ xuất hiện khi backend được kết nối API.</div>
+        <div class="row">
+            <div class="col-md-5">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Thông tin tra cứu</div>
+                    <div class="shb-card-body">
+                        <div class="form-group"><label for="trackEnvironment">Môi trường</label><select id="trackEnvironment" class="form-control"><option value="https://sit-apigw.shbfinance.com.vn">SIT</option><option value="https://apiuat.shbfinance.com.vn:8263">UAT</option><option value="https://apigw.shbfinance.com.vn:8243">LIVE</option></select></div>
+                        <div class="form-group"><label for="trackLeadId">Lead ID <span class="shb-required">*</span></label><input id="trackLeadId" class="form-control" inputmode="numeric" placeholder="Nhập mã lead CRM" /></div>
+                        <div><strong>Method:</strong> GET &nbsp; <strong>Authorization:</strong> Bearer token</div>
+                        <code id="trackEndpoint" class="shb-endpoint">—</code>
+                        <button id="previewTrack" class="btn btn-primary" type="button"><i class="fa fa-search"></i> Xem URL tra cứu</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="shb-card">
+                    <div class="shb-card-heading">Các trường có trong response</div>
+                    <div class="shb-card-body">
+                        <div class="row">
+                            <div class="col-sm-4"><strong>leadStatus</strong><p class="text-muted">Trạng thái hiện tại</p></div>
+                            <div class="col-sm-4"><strong>crmId</strong><p class="text-muted">ID trên hệ thống Telesale</p></div>
+                            <div class="col-sm-4"><strong>appCode</strong><p class="text-muted">Mã hồ sơ LOS (nếu đã tạo)</p></div>
+                        </div>
+                        <pre id="trackResult">Chưa có response từ API.</pre>
+                    </div>
+                </div>
+                <div class="shb-card">
+                    <div class="shb-card-heading">Danh sách trạng thái theo đặc tả</div>
+                    <div class="shb-card-body table-responsive">
+                        <table class="table table-bordered shb-table">
+                            <thead><tr><th>Trạng thái</th><th>Diễn giải</th></tr></thead>
+                            <tbody>
+                                <tr><td>UPLOADED</td><td>Chờ chuyển sang hệ thống telesale</td></tr>
+                                <tr><td>TELESALE_PROCESING</td><td>Telesale xử lý</td></tr>
+                                <tr><td>COURIER_PROCESING</td><td>Courier xử lý</td></tr>
+                                <tr><td>APPROVING</td><td>Hồ sơ chờ phê duyệt</td></tr>
+                                <tr><td>SALE_INIT</td><td>Sale khởi tạo khoản vay</td></tr>
+                                <tr><td>CANCEL / REJECT</td><td>Hủy khoản vay / Từ chối</td></tr>
+                                <tr><td>APPROVED / DISBURSMENT</td><td>Đã phê duyệt / Đã giải ngân</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        function updateEndpoint() {
+            var baseUrl = $('#trackEnvironment').val();
+            var leadId = $.trim($('#trackLeadId').val());
+            $('#trackEndpoint').text(baseUrl + '/crm/ts/v1/tracklead/' + encodeURIComponent(leadId || '{leadid}'));
+        }
+        $('#trackEnvironment, #trackLeadId').on('change input', updateEndpoint);
+        $('#previewTrack').on('click', function () {
+            var leadId = $.trim($('#trackLeadId').val());
+            if (!/^\d+$/.test(leadId)) {
+                alert('Lead ID phải là chuỗi số.');
+                $('#trackLeadId').focus();
+                return;
+            }
+            updateEndpoint();
+            $('#trackResult').text('Chưa có response từ API. URL truy vấn đã được tạo ở trên.');
+        });
+        updateEndpoint();
+    })();
+</script>

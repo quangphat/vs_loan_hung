@@ -11,6 +11,8 @@ namespace VS_LOAN.Core.Web
         public object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
         {
             var valueProviderResult = bindingContext.ValueProvider.GetValue(bindingContext.ModelName);
+            if (valueProviderResult == null)
+                return null;
             var date = valueProviderResult.AttemptedValue;
 
             if (String.IsNullOrEmpty(date))
