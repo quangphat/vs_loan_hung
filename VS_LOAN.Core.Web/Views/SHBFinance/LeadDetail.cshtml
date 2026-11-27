@@ -27,7 +27,11 @@
 </div>
 <script type="text/javascript">
     (function () {
-        function callAction(url, id, button, data) { button.prop('disabled', true); $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) { alert(result && result.code ? result.code : 'Đã xử lý.'); if (result && result.success) window.location.reload(); }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false); }); }
+        function callAction(url, id, button, data) {
+            button.prop('disabled', true);
+            showBlockUI('Đang thực hiện...');
+            $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) { alert(result && result.code ? result.code : 'Đã xử lý.'); if (result && result.success) window.location.reload(); }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false); $.unblockUI(); });
+        }
         $('.js-track').on('click', function () { callAction('@Url.Action("Track", "SHBFinance")', $(this).data('id'), $(this)); });
         $('.js-send').on('click', function () { if (confirm('Xác nhận đẩy lead này sang SHB Finance?')) callAction('@Url.Action("SendToPartner", "SHBFinance")', $(this).data('id'), $(this)); });
     })();

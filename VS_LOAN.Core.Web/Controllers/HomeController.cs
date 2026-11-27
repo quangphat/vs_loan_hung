@@ -8,6 +8,7 @@ using System.Web.Mvc;
 using VS_LOAN.Core.Web.Helpers;
 using VS_LOAN.Core.Utility;
 using VS_LOAN.Core.Web.Controllers;
+using VS_LOAN.Core.Entity;
 
 namespace VS_LOAN.Core.Web.Controllers
 {
@@ -60,5 +61,36 @@ namespace VS_LOAN.Core.Web.Controllers
             return View();
         }
         
+        [CheckPermission(MangChucNang = new int[] { (int)QuyenIndex.Public })]
+        public ActionResult Branding()
+        {
+            if (GlobalData.User == null || GlobalData.User.UserType != (int)UserTypeEnum.Admin)
+                return RedirectToAction("Index", "NoAuthorities");
+
+            ViewBag.formindex = "15";
+            ViewBag.Title = "Quản trị giao diện";
+            return View(AppBranding.Load());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [CheckPermission(MangChucNang = new int[] { (int)QuyenIndex.Public })]
+        public ActionResult SaveBranding(AppBrandingSettings model, HttpPostedFileBase logoFile)
+        {
+            if (GlobalData.User == null || GlobalData.User.UserType != (int)UserTypeEnum.Admin)
+                return RedirectToAction("Index", "NoAuthorities");
+
+            try
+            {
+                AppBranding.Save(model, logoFile);
+                TempData["BrandingMessage"] = "Đã lưu cấu hình giao diện thành công.";
+            }
+            catch (Exception ex)
+            {
+                TempData["BrandingError"] = ex.Message;
+            }
+
+            return RedirectToAction("Branding");
+        }
     }
 }

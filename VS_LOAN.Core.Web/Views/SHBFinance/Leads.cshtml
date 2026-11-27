@@ -100,10 +100,11 @@
     (function () {
         function callAction(url, id, button, successText, data) {
             button.prop('disabled', true).addClass('disabled');
+            showBlockUI('Đang thực hiện...');
             $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) {
                 if (result && result.success) { alert(result.code || successText); window.location.reload(); }
                 else { alert(result && result.code ? result.code : 'Thao tác thất bại.'); }
-            }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false).removeClass('disabled'); });
+            }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false).removeClass('disabled'); $.unblockUI(); });
         }
         $('.js-track').on('click', function () { callAction('@Url.Action("Track", "SHBFinance")', $(this).data('id'), $(this), 'Đã cập nhật trạng thái.'); });
         $('.js-send').on('click', function () {

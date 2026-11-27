@@ -26,6 +26,11 @@ namespace HttpClientService
         private readonly bool _ownsHttpClient;
         private readonly Uri _baseUri;
 
+        static ShbFinanceClient()
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        }
+
         public ShbFinanceClient(string baseUrl, HttpClient httpClient = null)
         {
             if (string.IsNullOrWhiteSpace(baseUrl))

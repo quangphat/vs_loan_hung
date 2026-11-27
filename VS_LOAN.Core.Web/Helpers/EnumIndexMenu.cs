@@ -186,5 +186,7 @@ namespace VS_LOAN.Core.Web.Helpers
         public const string M_14_5 = "14_5";
         public const string M_14_6 = "14_6";
         public const string M_14_7 = "14_7";
+
+        public const string M_15 = "15";
     }
 }

@@ -18,8 +18,11 @@ namespace VS_LOAN.Core.Web.Controllers
 {
     public class SHBFinanceController : LoanController
     {
-        private const string ShbPartnerSource = "TS_FST";
-        private const string ShbPartnerSaleMobile = "0934435001";
+        private const string ShbPartnerSource = "TS_SMB";
+        private const string ShbPartnerSaleMobile = "0939356275";
+        private const string ShbPartnerSaleUser = "pfim0001";
+        private const string ShbPartnerSaleCode = "PFIMDG0001";
+        private const string ShbPartnerSaleName = "Võ Đặng Thị Quế Hương";
         private readonly ShbFinanceRepository _repository = new ShbFinanceRepository();
 
         [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
@@ -447,14 +450,6 @@ namespace VS_LOAN.Core.Web.Controllers
             if (model == null || string.IsNullOrWhiteSpace(model.LeadId) || string.IsNullOrWhiteSpace(model.LeadStatus))
                 return CallbackResponse(false, "leadId và leadStatus là bắt buộc.");
 
-            var authorization = Request.Headers["Authorization"] ?? string.Empty;
-            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-                return CallbackResponse(false, "Thiếu Bearer token.");
-
-            var configured = (await _repository.GetSettingsAsync(false)).Where(x => !string.IsNullOrWhiteSpace(x.CallbackToken)).ToList();
-            if (configured.Count > 0 && !configured.Any(x => string.Equals(x.CallbackToken, authorization.Substring(7).Trim(), StringComparison.Ordinal)))
-                return CallbackResponse(false, "Bearer token không hợp lệ.");
-
             var applied = await _repository.ApplyCallbackAsync(model.LeadId, model.LeadStatus, model.Note);
             return applied ? CallbackResponse(true, "Thành Công") : CallbackResponse(false, "Không tìm thấy lead tương ứng.");
         }
@@ -533,8 +528,7 @@ namespace VS_LOAN.Core.Web.Controllers
             lead.SaleMobile = GlobalData.User.Phone;
             lead.SaleCode = GlobalData.User.Code;
             lead.TeamLeadSale = IsTeamLead() ? GlobalData.User.FullName : lead.TeamLeadSale;
-            if (string.IsNullOrWhiteSpace(lead.Source))
-                lead.Source = ShbPartnerSource;
+            lead.Source = ShbPartnerSource;
             if (string.IsNullOrWhiteSpace(lead.Timestamp))
                 lead.Timestamp = NormalizeApiTimestamp(string.Empty);
         }
@@ -584,7 +578,7 @@ namespace VS_LOAN.Core.Web.Controllers
             return new ShbFinanceLeadRequest
             {
                 FlowName = lead.FlowName,
-                Source = string.IsNullOrWhiteSpace(lead.Source) ? ShbPartnerSource : lead.Source,
+                Source = ShbPartnerSource,
                 TsLeadId = lead.TsLeadId,
                 FullName = lead.FullName,
                 NationalId = lead.NationalId,
@@ -596,9 +590,9 @@ namespace VS_LOAN.Core.Web.Controllers
                 LoanAmtPropose = lead.LoanAmtPropose,
                 LoanTerm = lead.LoanTerm,
                 SaleMobile = ShbPartnerSaleMobile,
-                SaleUser = lead.SaleUser,
-                SaleCode = OptionalValue(lead.SaleCode),
-                SaleName = OptionalValue(lead.SaleName),
+                SaleUser = ShbPartnerSaleUser,
+                SaleCode = ShbPartnerSaleCode,
+                SaleName = ShbPartnerSaleName,
                 TeamLeadSale = string.Empty,
                 SaleNote = OptionalValue(lead.SaleNote),
                 Address = lead.Address,

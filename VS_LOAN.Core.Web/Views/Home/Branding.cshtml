@@ -1,0 +1,68 @@
+@model VS_LOAN.Core.Web.Helpers.AppBrandingSettings
+@{
+    ViewBag.Title = "Quản trị giao diện";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<script type="text/javascript">SetActiveMenu('15', 1);</script>
+<div class="main-content-inner">
+    <div class="breadcrumbs" id="breadcrumbs">
+        <ul class="breadcrumb">
+            <li><i class="ace-icon fa fa-cogs"></i> Quản trị</li>
+            <li class="active">Giao diện</li>
+        </ul>
+    </div>
+    <div class="page-content">
+        <div class="page-header"><h1><i class="ace-icon fa fa-cogs"></i> Quản trị giao diện hệ thống</h1></div>
+        @if (TempData["BrandingMessage"] != null) { <div class="alert alert-success">@TempData["BrandingMessage"]</div> }
+        @if (TempData["BrandingError"] != null) { <div class="alert alert-danger">@TempData["BrandingError"]</div> }
+        @using (Html.BeginForm("SaveBranding", "Home", FormMethod.Post, new { enctype = "multipart/form-data", @class = "form-horizontal" }))
+        {
+            @Html.AntiForgeryToken()
+            <div class="row">
+                <div class="col-sm-8">
+                    <div class="widget-box">
+                        <div class="widget-header"><h4 class="widget-title"><i class="ace-icon fa fa-paint-brush"></i> Logo và tiêu đề</h4></div>
+                        <div class="widget-body"><div class="widget-main">
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label">Tiêu đề hệ thống</label>
+                                <div class="col-sm-9">@Html.TextBoxFor(m => m.Title, new { @class = "form-control", maxlength = 150 })</div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label">Logo hiện tại</label>
+                                <div class="col-sm-9"><img src="@Model.LogoUrl" alt="Logo" style="max-height:80px;max-width:280px;border:1px solid #ddd;padding:5px;background:#fff" /></div>
+                            </div>
+                            @Html.HiddenFor(m => m.LogoUrl)
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label">Tải logo mới</label>
+                                <div class="col-sm-9"><input type="file" name="logoFile" accept=".png,.jpg,.jpeg,.gif" /><small class="text-muted">PNG, JPG, JPEG hoặc GIF, tối đa 2 MB.</small></div>
+                            </div>
+                        </div></div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="widget-box">
+                        <div class="widget-header"><h4 class="widget-title"><i class="ace-icon fa fa-eye"></i> Xem trước</h4></div>
+                        <div class="widget-body"><div class="widget-main" style="background:#0D622F;color:#fff;min-height:120px;text-align:center;padding:20px">
+                            <img src="@Model.LogoUrl" alt="Logo" style="max-height:55px;max-width:120px;vertical-align:middle;margin-right:10px" />
+                            <strong id="branding-title-preview" style="text-transform:uppercase">@Model.Title</strong>
+                        </div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="widget-box">
+                <div class="widget-header"><h4 class="widget-title"><i class="ace-icon fa fa-info-circle"></i> Thông tin footer và liên hệ</h4></div>
+                <div class="widget-body"><div class="widget-main">
+                    <div class="form-group"><label class="col-sm-2 control-label">Tên công ty</label><div class="col-sm-10">@Html.TextBoxFor(m => m.CompanyName, new { @class = "form-control", maxlength = 250 })</div></div>
+                    <div class="form-group"><label class="col-sm-2 control-label">Địa chỉ</label><div class="col-sm-10">@Html.TextBoxFor(m => m.CompanyAddress, new { @class = "form-control", maxlength = 500 })</div></div>
+                    <div class="form-group"><label class="col-sm-2 control-label">Số điện thoại</label><div class="col-sm-10">@Html.TextBoxFor(m => m.CompanyPhone, new { @class = "form-control", maxlength = 100 })</div></div>
+                    <div class="form-group"><label class="col-sm-2 control-label">Website</label><div class="col-sm-10">@Html.TextBoxFor(m => m.CompanyWebsite, new { @class = "form-control", maxlength = 250 })</div></div>
+                    <div class="form-group"><label class="col-sm-2 control-label">Nội dung footer</label><div class="col-sm-10">@Html.TextBoxFor(m => m.FooterText, new { @class = "form-control", maxlength = 250 })</div></div>
+                </div></div>
+            </div>
+            <div class="clearfix form-actions"><div class="col-md-offset-2 col-md-10"><button type="submit" class="btn btn-primary"><i class="ace-icon fa fa-save"></i> Lưu cấu hình</button></div></div>
+        }
+    </div>
+</div>
+<script type="text/javascript">
+    $('#Title').on('input', function () { $('#branding-title-preview').text($(this).val()); });
+</script>

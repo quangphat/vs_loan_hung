@@ -9,6 +9,9 @@ using VS_LOAN.Core.Repository;
 using VS_LOAN.Core.Web.Infrastructures;
 using VS_LOAN.Core.Repository.Interfaces;
 using VS_LOAN.Core.Entity;
+using System.IO;
+using System.Web.Hosting;
+using Newtonsoft.Json;
 
 namespace VS_LOAN.Core.Web.Helpers
 {
@@ -123,9 +126,6 @@ namespace VS_LOAN.Core.Web.Helpers
                         new SiteMenuItem("Giới thiệu","",IndexMenu.M_0_1,ControllerRoles.Roles["home_about"]._href,new int[] { (int)QuyenIndex.Public }),
                         //new SiteMenuItem("Hướng dẫn sử dụng","",IndexMenu.M_0_2,"#",new int[] { (int)QuyenIndex.Public }),
                         new SiteMenuItem("Phiên bản","",IndexMenu.M_0_2,ControllerRoles.Roles["home_version"]._href,new int[] { (int)QuyenIndex.Public }),
-                    new SiteMenuItem("Check Duplicate","menu-icon duplicate",IndexMenu.M_5,"#",new int[] { }),
-                        new SiteMenuItem("Tạo mới","", IndexMenu.M_5_1,ControllerRoles.Roles["checkdup_addnew"]._href, ControllerRoles.Roles["checkdup_addnew"]._mangChucNang), // 1.3     
-                        new SiteMenuItem("Danh sách","", IndexMenu.M_5_2,ControllerRoles.Roles["checkdup_list"]._href, ControllerRoles.Roles["checkdup_list"]._mangChucNang), // 1.2  
                     new SiteMenuItem("Công ty","menu-icon company",IndexMenu.M_8,"#",new int[] { }),
                         new SiteMenuItem("Tạo mới","", IndexMenu.M_8_1,ControllerRoles.Roles["company_addnew"]._href, ControllerRoles.Roles["company_addnew"]._mangChucNang), // 1.3     
                         new SiteMenuItem("Danh sách","", IndexMenu.M_8_2,ControllerRoles.Roles["company_list"]._href, ControllerRoles.Roles["company_list"]._mangChucNang), // 1.2  
@@ -323,6 +323,86 @@ namespace VS_LOAN.Core.Web.Helpers
             menuHtml.Append("</ul>");
 
             return menuHtml.ToString();
+        }
+    }
+
+    public class AppBrandingSettings
+    {
+        public string Title { get; set; }
+        public string LogoUrl { get; set; }
+        public string CompanyName { get; set; }
+        public string CompanyAddress { get; set; }
+        public string CompanyPhone { get; set; }
+        public string CompanyWebsite { get; set; }
+        public string FooterText { get; set; }
+
+        public static AppBrandingSettings CreateDefaults()
+        {
+            return new AppBrandingSettings
+            {
+                Title = "HỆ THỐNG KIỂM DUYỆT HỒ SƠ",
+                LogoUrl = "/Logo.png",
+                CompanyName = "Công ty Cổ Phần Dịch Vụ Tài Chính Việt Bank",
+                CompanyAddress = "Số 126 Nguyễn Minh Hoàng, P.12, Q. Tân Bình, TP.HCM",
+                CompanyPhone = "0938 068 726",
+                CompanyWebsite = "https://vietstargroup.vn",
+                FooterText = "Việt Bank © 2019"
+            };
+        }
+    }
+
+    public static class AppBranding
+    {
+        private static readonly object SyncRoot = new object();
+        private static string SettingsPath { get { return HostingEnvironment.MapPath("~/App_Data/app-branding.json"); } }
+
+        public static AppBrandingSettings Load()
+        {
+            lock (SyncRoot)
+            {
+                try
+                {
+                    if (!File.Exists(SettingsPath)) return AppBrandingSettings.CreateDefaults();
+                    var settings = JsonConvert.DeserializeObject<AppBrandingSettings>(File.ReadAllText(SettingsPath));
+                    var defaults = AppBrandingSettings.CreateDefaults();
+                    if (settings == null) return defaults;
+                    if (string.IsNullOrWhiteSpace(settings.Title)) settings.Title = defaults.Title;
+                    if (string.IsNullOrWhiteSpace(settings.LogoUrl)) settings.LogoUrl = defaults.LogoUrl;
+                    if (string.IsNullOrWhiteSpace(settings.CompanyName)) settings.CompanyName = defaults.CompanyName;
+                    if (string.IsNullOrWhiteSpace(settings.CompanyAddress)) settings.CompanyAddress = defaults.CompanyAddress;
+                    if (string.IsNullOrWhiteSpace(settings.CompanyPhone)) settings.CompanyPhone = defaults.CompanyPhone;
+                    if (string.IsNullOrWhiteSpace(settings.CompanyWebsite)) settings.CompanyWebsite = defaults.CompanyWebsite;
+                    if (string.IsNullOrWhiteSpace(settings.FooterText)) settings.FooterText = defaults.FooterText;
+                    return settings;
+                }
+                catch { return AppBrandingSettings.CreateDefaults(); }
+            }
+        }
+
+        public static void Save(AppBrandingSettings settings, HttpPostedFileBase logoFile)
+        {
+            if (settings == null) throw new ArgumentNullException("settings");
+            lock (SyncRoot)
+            {
+                if (logoFile != null && logoFile.ContentLength > 0)
+                {
+                    var extension = System.IO.Path.GetExtension(logoFile.FileName).ToLowerInvariant();
+                    if (extension != ".png" && extension != ".jpg" && extension != ".jpeg" && extension != ".gif")
+                        throw new ArgumentException("Logo chỉ được tải lên dạng PNG, JPG, JPEG hoặc GIF.");
+                    if (logoFile.ContentLength > 2 * 1024 * 1024)
+                        throw new ArgumentException("Dung lượng logo không được vượt quá 2 MB.");
+
+                    var logoDirectory = HostingEnvironment.MapPath("~/Content/images/app-branding");
+                    if (!Directory.Exists(logoDirectory)) Directory.CreateDirectory(logoDirectory);
+                    var fileName = "logo" + extension;
+                    logoFile.SaveAs(System.IO.Path.Combine(logoDirectory, fileName));
+                    settings.LogoUrl = "/Content/images/app-branding/" + fileName + "?v=" + DateTime.UtcNow.Ticks;
+                }
+
+                var directory = System.IO.Path.GetDirectoryName(SettingsPath);
+                if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
+                File.WriteAllText(SettingsPath, JsonConvert.SerializeObject(settings, Formatting.Indented));
+            }
         }
     }
 }

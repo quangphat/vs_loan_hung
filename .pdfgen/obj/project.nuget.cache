@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "MrwliGmbuyM6pCe/rnBvMeZ5v5S2J5KM26/ounTiEGeTybPwhyqsDvSXK8UBW4PTJErNnqwYTivBAUhtVbTC6Q==",
+  "success": true,
+  "projectFilePath": "C:\\vietbank\\vs_loan_hung\\.pdfgen\\.pdfgen.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Administrator\\.nuget\\packages\\pdfsharpcore\\1.3.67\\pdfsharpcore.1.3.67.nupkg.sha512",
+    "C:\\Users\\Administrator\\.nuget\\packages\\sharpziplib\\1.4.2\\sharpziplib.1.4.2.nupkg.sha512",
+    "C:\\Users\\Administrator\\.nuget\\packages\\sixlabors.fonts\\1.0.0-beta17\\sixlabors.fonts.1.0.0-beta17.nupkg.sha512",
+    "C:\\Users\\Administrator\\.nuget\\packages\\sixlabors.imagesharp\\1.0.4\\sixlabors.imagesharp.1.0.4.nupkg.sha512"
+  ],
+  "logs": []
+}

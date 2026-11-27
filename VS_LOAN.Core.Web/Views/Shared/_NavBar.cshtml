@@ -1,5 +1,6 @@
 ﻿@using VS_LOAN.Core.Web.Resources
 @using VS_LOAN.Core.Web.Helpers;
+@{ var appBranding = AppBranding.Load(); }
 <div id="navbar" style="background:#0D622F" class="navbar navbar-default">
     <div class="navbar-container" id="navbar-container">
         @*<button type="button" class="navbar-toggle menu-toggler pull-left" id="menu-toggler" data-target="#sidebar">
@@ -26,8 +27,8 @@
 					}
 					else 
 					{
-					       <img alt="" class="logo_kpmg" src="/Logo.png">
-							<strong class="hidden-xs" style="text-transform:uppercase">HỆ THỐNG KIỂM DUYỆT HỒ SƠ</strong>						   
+					       <img alt="" class="logo_kpmg" src="@appBranding.LogoUrl">
+							<strong class="hidden-xs" style="text-transform:uppercase">@appBranding.Title</strong>						   
 					}
              
                    
