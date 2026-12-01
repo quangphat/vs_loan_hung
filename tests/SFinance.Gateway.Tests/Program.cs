@@ -3,6 +3,8 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.Net.Http.Headers;
 using SFinance.Gateway;
 using Yarp.ReverseProxy.Forwarder;
@@ -25,7 +27,7 @@ DefaultHttpContext Context() => new()
     Response = { Body = new MemoryStream() }
 };
 var settings = Ready();
-var policy = new GatewayPolicy(new Monitor(settings));
+var policy = new GatewayPolicy(new Monitor(settings), new TestEnvironment("Production"));
 Check(policy.Evaluate(Context(), settings) == 200, "Valid isolated synthetic gateway request passes gates");
 settings.Enabled = false;
 Check(policy.Evaluate(Context(), settings) == 503, "Disabled proxy blocks every request before forwarding");
@@ -69,6 +71,21 @@ context = Context(); context.Request.Headers.Authorization = "Bearer partner-tok
 Check(policy.Evaluate(context, settings) == 200, "Explicit partner bearer policy can preserve Authorization");
 settings.PartnerCookieNames = ["ASP.NET_SessionId"];
 Check(policy.Evaluate(Context(), settings) == 503, "CRM cookie names cannot become an upstream allowlist");
+settings = Ready();
+settings.CompatibilityConfirmed = false;
+settings.AllowLocalCompatibilityTest = true;
+settings.PublicOrigin = "https://sfinance-gateway.localhost:5444/";
+settings.AllowedClientNetworks = ["127.0.0.1/32"];
+var pilotContext = Context(); pilotContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+pilotContext.Request.Host = new HostString("sfinance-gateway.localhost", 5444);
+Check(policy.Evaluate(pilotContext, settings) == 503, "Production cannot use the local compatibility pilot");
+var pilotPolicy = new GatewayPolicy(new Monitor(settings), new TestEnvironment("Development"));
+Check(pilotPolicy.Evaluate(pilotContext, settings) == 200, "Approved pilot is limited to Development, loopback and a localhost hostname");
+pilotContext.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+Check(pilotPolicy.Evaluate(pilotContext, settings) != 200, "A remote client cannot use the pilot even with the correct hostname");
+pilotContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+pilotContext.Request.Scheme = "http";
+Check(pilotPolicy.Evaluate(pilotContext, settings) == 426, "Local compatibility testing still requires TLS");
 settings = Ready();
 var transformer = new SafePartnerTransformer(settings);
 foreach (var value in new[] { "user-a", "user-b" })
@@ -140,13 +157,86 @@ foreach (var method in new[] { "GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH",
     Check(handler.Address?.Host == "partner.example.test" && handler.Address.Query == context.Request.QueryString.Value, "Destination stays fixed and repeated/encoded query is preserved");
     if (context.Request.ContentLength > 0) Check(handler.Body.SequenceEqual(bytes), "Binary request body survives forwarding");
 }
-Console.WriteLine($"PASS: {passed} isolated gateway checks; no partner requests were made.");
+// The user-approved shared-origin facade is a separate, loopback-only Development feature.
+var facadeSettings = Ready();
+facadeSettings.LocalFacadeEnabled = true; facadeSettings.LocalSharedOriginApproved = true;
+facadeSettings.LocalFacadeOrigin = "http://localhost:5055/"; facadeSettings.LocalCrmBackendOrigin = "http://localhost:5056/";
+facadeSettings.PartnerLoginPathAndQuery = "/login?returnUrl=%2Flist-all"; facadeSettings.AllowLocalCompatibilityTest = true;
+DefaultHttpContext FacadeContext(string path)
+{
+    var result = Context(); result.Request.Scheme = "http"; result.Request.Host = new HostString("localhost", 5055);
+    result.Connection.RemoteIpAddress = IPAddress.Loopback; result.Request.Path = path;
+    result.Request.Headers.Cookie = "ASP.NET_SessionId=crm-test; password=crm-secret; sf_session=partner-test";
+    return result;
+}
+var facadeTransport = new FacadeTransport();
+using var facadeClient = new HttpMessageInvoker(facadeTransport);
+var development = new TestEnvironment("Development");
+var facade = new LocalCrmFacade(development, new Monitor(facadeSettings), forwarder, facadeClient);
+context = FacadeContext("/sfinance/login");
+Check(!LocalCrmFacade.IsAuthorizedLocalHost(context, new TestEnvironment("Production"), facadeSettings, new Uri(facadeSettings.LocalFacadeOrigin)), "Shared-origin facade is impossible in Production");
+context.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+Check(!LocalCrmFacade.IsAuthorizedLocalHost(context, development, facadeSettings, new Uri(facadeSettings.LocalFacadeOrigin)), "Remote clients cannot use the HTTP facade");
+facadeSettings.LocalSharedOriginApproved = false;
+Check(!LocalCrmFacade.IsAuthorizedLocalHost(FacadeContext("/sfinance/login"), development, facadeSettings, new Uri(facadeSettings.LocalFacadeOrigin)), "Shared-origin approval is explicit");
+facadeSettings.LocalSharedOriginApproved = true;
+context = FacadeContext("/Employee/Login");
+await facade.TryHandleAsync(context);
+Check(facadeTransport.CrmPaths.Last() == "/Employee/Login" && facadeTransport.CrmHost == "localhost:5055", "CRM routes and original Host are forwarded to the fixed internal backend");
+Check(!facadeTransport.CrmCookie.Contains("sf_session", StringComparison.Ordinal) && facadeTransport.CrmCookie.Contains("ASP.NET_SessionId=crm-test", StringComparison.Ordinal), "Partner cookies are also filtered out of the CRM forwarding leg");
+facadeTransport.AllowSession = false;
+context = FacadeContext("/sfinance/login");
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 302 && context.Response.Headers.Location == "/Employee/Login" && facadeTransport.PartnerPaths.Count == 0, "No partner request is sent without a CRM session");
+facadeTransport.AllowSession = true;
+context = FacadeContext("/sfinance/login"); context.Request.QueryString = new QueryString("?returnUrl=%2Flist-all");
+context.Request.Headers.Origin = "http://localhost:5055";
+context.Request.Headers.Referer = "http://localhost:5055/sfinance/login?returnUrl=%2Flist-all";
+await facade.TryHandleAsync(context);
+Check(facadeTransport.PartnerPaths.Last() == "/login?returnUrl=%2Flist-all", "Prefix is removed once while encoded returnUrl remains unchanged upstream");
+Check(facadeTransport.CheckCookie == "ASP.NET_SessionId=crm-test", "Only the CRM session cookie is sent to the internal session check");
+Check(facadeTransport.PartnerCookie == "sf_session=partner-test", "CRM cookies never reach the partner even on the shared-origin facade");
+Check(facadeTransport.PartnerOrigin == "https://partner.example.test" && facadeTransport.PartnerReferer == "https://partner.example.test/login?returnUrl=%2Flist-all", "Validated local origin/referer are mapped consistently without removing CSRF tokens");
+Check(context.Response.Headers.Location == "/sfinance/list-all?x=1", "Partner navigation stays on the frontend origin and prefix");
+Check(context.Response.Headers.SetCookie.ToString().Contains("path=/sfinance", StringComparison.OrdinalIgnoreCase) && context.Response.Headers.SetCookie.ToString().Contains("secure", StringComparison.OrdinalIgnoreCase), "Partner cookies use the prefix while retaining Secure");
+var requestsBefore = facadeTransport.PartnerPaths.Count;
+facadeTransport.AccessStatus = HttpStatusCode.OK;
+context = FacadeContext("/sfinance/login");
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 302 && facadeTransport.PartnerPaths.Count == requestsBefore, "An HTML/200 session-check response cannot authorize the partner route");
+facadeTransport.AccessStatus = null;
+context = FacadeContext("/sfinance/api/save"); context.Request.Method = "POST";
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 403 && facadeTransport.PartnerPaths.Count == requestsBefore, "State-changing requests need a validated Origin or partner Referer");
+context = FacadeContext("/css/site.css"); context.Request.Headers.Referer = "http://localhost:5055/sfinance/login";
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 307 && context.Response.Headers.Location == "/sfinance/css/site.css" && facadeTransport.PartnerPaths.Count == requestsBefore, "Root-relative assets are redirected under the prefix without stealing ordinary CRM asset routes");
+context = FacadeContext("/login"); context.Request.Method = "POST"; context.Request.Headers.Referer = "http://localhost:5055/sfinance/login";
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 307 && context.Response.Headers.Location == "/sfinance/login" && facadeTransport.PartnerPaths.Count == requestsBefore, "An unprefixed form POST is redirected with its method/body before upstream submission");
+context = FacadeContext("/sfinance/login"); context.Request.Headers.Origin = "https://attacker.example.test";
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 403 && facadeTransport.PartnerPaths.Count == requestsBefore, "Foreign Origin never reaches the partner");
+context = FacadeContext("/sfinance/login"); context.Request.QueryString = new QueryString("?returnUrl=https%3A%2F%2Fattacker.test");
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 400 && facadeTransport.PartnerPaths.Count == requestsBefore, "Absolute partner returnUrl is rejected at the frontend");
+context = FacadeContext("/SFinanceLocalAccess/Index");
+await facade.TryHandleAsync(context);
+Check(context.Response.StatusCode == 404, "The internal session-check endpoint is hidden from the frontend");
+Console.WriteLine($"PASS: {passed} gateway checks; no partner requests were made.");
 
 sealed class Monitor(GatewayOptions value) : IOptionsMonitor<GatewayOptions>
 {
     public GatewayOptions CurrentValue => value;
     public GatewayOptions Get(string? name) => value;
     public IDisposable? OnChange(Action<GatewayOptions, string?> listener) => null;
+}
+sealed class TestEnvironment(string name) : IHostEnvironment
+{
+    public string EnvironmentName { get; set; } = name;
+    public string ApplicationName { get; set; } = "SFinance.Gateway.Tests";
+    public string ContentRootPath { get; set; } = "";
+    public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
 }
 sealed class EchoTransport : HttpMessageHandler
 {
@@ -158,5 +248,36 @@ sealed class EchoTransport : HttpMessageHandler
         Method = message.Method.Method; Address = message.RequestUri;
         Body = message.Content == null ? [] : await message.Content.ReadAsByteArrayAsync(token);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Body) };
+    }
+}
+sealed class FacadeTransport : HttpMessageHandler
+{
+    public bool AllowSession = true;
+    public List<string> CrmPaths = []; public List<string> PartnerPaths = [];
+    public string CrmHost = ""; public string CrmCookie = ""; public string CheckCookie = ""; public string PartnerCookie = "";
+    public HttpStatusCode? AccessStatus;
+    public string PartnerOrigin = ""; public string PartnerReferer = "";
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken token)
+    {
+        var address = message.RequestUri!;
+        if (address.Port == 5056)
+        {
+            if (address.AbsolutePath == "/SFinanceLocalAccess/Index")
+            {
+                CheckCookie = message.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : "";
+                return Task.FromResult(new HttpResponseMessage(AccessStatus ?? (AllowSession ? HttpStatusCode.NoContent : HttpStatusCode.Unauthorized)));
+            }
+            CrmPaths.Add(address.PathAndQuery); CrmHost = message.Headers.Host ?? "";
+            CrmCookie = message.Headers.TryGetValues("Cookie", out var crmCookies) ? string.Join("; ", crmCookies) : "";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("CRM") });
+        }
+        PartnerPaths.Add(address.PathAndQuery);
+        PartnerCookie = message.Headers.TryGetValues("Cookie", out var cookies) ? string.Join("; ", cookies) : "";
+        PartnerOrigin = message.Headers.TryGetValues("Origin", out var origins) ? origins.Single() : "";
+        PartnerReferer = message.Headers.Referrer?.AbsoluteUri ?? "";
+        var response = new HttpResponseMessage(HttpStatusCode.Found);
+        response.Headers.Location = new Uri("/list-all?x=1", UriKind.Relative);
+        response.Headers.TryAddWithoutValidation("Set-Cookie", "sf_session=partner-test; Path=/; Secure; HttpOnly");
+        return Task.FromResult(response);
     }
 }

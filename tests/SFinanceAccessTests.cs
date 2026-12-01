@@ -45,12 +45,26 @@ public static class SFinanceAccessTests
             }
             settings.Value.AccessMode="Other";
             Check(!service.Evaluate(crm,true).CanOpen,"Unknown access mode fails closed");
+            settings.Value.AccessMode="ReverseProxy";
+            settings.Value.ProxyCompatibilityConfirmed=false;
+            settings.Value.AllowLocalCompatibilityTest=true;
+            settings.Value.LocalHttpsOrigin="https://localhost:5443/";
+            settings.Value.GatewayOrigin="https://sfinance-gateway.localhost:5444/";
+            Check(service.Evaluate(new Uri("http://localhost:5055/sfinance"),false,true).Destination=="https://localhost:5443/sfinance","Local HTTP entry redirects to trusted HTTPS CRM before proxy access");
+            Check(!service.Evaluate(new Uri("http://localhost:5055/sfinance"),false,false).CanOpen,"Remote client cannot use the localhost HTTP exception");
+            Check(service.Evaluate(new Uri("https://localhost:5443/sfinance"),true,true).Destination=="https://sfinance-gateway.localhost:5444/login?returnUrl=%2Flist-all","Local approved pilot can test compatibility through an isolated HTTPS origin");
+            Check(!service.Evaluate(crm,true,true).CanOpen,"Local pilot cannot enable a Production CRM hostname");
+            settings.Value.GatewayOrigin="https://gateway.example.test/";
+            Check(!service.Evaluate(new Uri("https://localhost:5443/sfinance"),true,true).CanOpen,"Unreviewed pilot gateway must use the localhost namespace");
             settings.Throws=true;
             Check(!service.Evaluate(crm,true).CanOpen,"Missing/malformed configuration fails closed");
             var directory=Path.Combine(args[0],"VS_LOAN.Core.Web","App_Data","SFinance");
             foreach(var environment in new[] { "Development","Production" }) {
                 var options=JsonSFinanceSettings.ReadFrom(directory,environment);
-                Check(!options.Enabled && !options.PartnerApprovalConfirmed && options.AccessMode=="Disabled","Checked-in environment remains disabled: "+environment);
+                if(environment=="Production")
+                    Check(!options.Enabled && !options.PartnerApprovalConfirmed && !options.AllowLocalCompatibilityTest && options.AccessMode=="Disabled","Production remains disabled independently of the local pilot");
+                else
+                    Check(options.Enabled && options.PartnerApprovalConfirmed && options.EgressWhitelistConfirmed && options.AllowLocalCompatibilityTest && !options.ProxyCompatibilityConfirmed,"Development pilot records permission without claiming full compatibility");
             }
             var method=typeof(SFinanceController).GetMethod("Index");
             Check(method.IsDefined(typeof(CheckPermission),true) && method.IsDefined(typeof(HttpGetAttribute),true),"Entry keeps existing CRM permission filter and accepts GET only");
@@ -58,6 +72,12 @@ public static class SFinanceAccessTests
             VS_LOAN.Core.Web.RouteConfig.RegisterRoutes(routes);
             Check(routes["SFinanceEntry"] is Route && ((Route)routes["SFinanceEntry"]).Url=="sfinance","Only an exact entry route is reserved");
             Check(((Route)routes["Default"]).Url=="{controller}/{action}/{id}","Existing CRM default route remains unchanged");
+            Check(((Route)routes["SFinanceLoginEntry"]).Url=="sfinance/login","Explicit partner login entry does not use a catch-all CRM route");
+            var loginMethod=typeof(SFinanceController).GetMethod("Login");
+            Check(loginMethod.IsDefined(typeof(CheckPermission),true) && loginMethod.IsDefined(typeof(HttpGetAttribute),true),"Login alias retains CRM permission and GET guards");
+            foreach(var unsafeReturn in new[] { "https://attacker.test/", "//attacker.test/", @"/\attacker.test/", "/path\r\nheader", "" })
+                Check(!SFinanceAccessService.IsValidPartnerReturnUrl(unsafeReturn),"Unsafe partner returnUrl rejected");
+            Check(SFinanceAccessService.IsValidPartnerReturnUrl("/list-all?filter=test"),"Relative partner deep links preserve their query");
             Console.WriteLine("PASS: "+passed+" SFinance CRM access checks.");
             return 0;
         } catch(Exception error) { Console.Error.WriteLine(error); return 1; }

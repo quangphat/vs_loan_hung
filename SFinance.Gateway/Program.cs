@@ -8,8 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole();
 builder.Logging.AddFilter((category, level) => category == "SFinance.SafeEvents" && level >= LogLevel.Warning);
+if (builder.Configuration.GetValue<bool>("SFinanceGateway:LocalFacadeEnabled") && !builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("The shared-origin facade is Development-only.");
 builder.Services.Configure<GatewayOptions>(builder.Configuration.GetSection("SFinanceGateway"));
 builder.Services.AddSingleton<GatewayPolicy>();
+builder.Services.AddSingleton<LocalCrmFacade>();
 builder.Services.AddHttpForwarder();
 builder.Services.AddSingleton(_ => new HttpMessageInvoker(new SocketsHttpHandler
 {
@@ -25,6 +28,7 @@ builder.Services.AddSingleton(_ => new HttpMessageInvoker(new SocketsHttpHandler
 var app = builder.Build();
 app.Run(async context =>
 {
+    if (await context.RequestServices.GetRequiredService<LocalCrmFacade>().TryHandleAsync(context)) return;
     var policy = context.RequestServices.GetRequiredService<GatewayPolicy>();
     GatewayOptions? settings = null;
     var status = StatusCodes.Status503ServiceUnavailable;

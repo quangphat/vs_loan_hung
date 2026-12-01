@@ -6,6 +6,12 @@ public sealed class GatewayOptions
     public bool PartnerApprovalConfirmed { get; set; }
     public bool EgressWhitelistConfirmed { get; set; }
     public bool CompatibilityConfirmed { get; set; }
+    public bool AllowLocalCompatibilityTest { get; set; }
+    public bool LocalFacadeEnabled { get; set; }
+    public bool LocalSharedOriginApproved { get; set; }
+    public string LocalFacadeOrigin { get; set; } = "";
+    public string LocalCrmBackendOrigin { get; set; } = "";
+    public string PartnerLoginPathAndQuery { get; set; } = "";
     public bool NetworkBoundaryConfirmed { get; set; }
     public bool CookiePolicyReviewed { get; set; }
     public string UpstreamOrigin { get; set; } = "";

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 
 namespace SFinance.Gateway;
 
-public sealed class GatewayPolicy(IOptionsMonitor<GatewayOptions> options)
+public sealed class GatewayPolicy(IOptionsMonitor<GatewayOptions> options, IHostEnvironment environment)
 {
     public GatewayOptions Current => options.CurrentValue;
 
@@ -11,7 +11,7 @@ public sealed class GatewayPolicy(IOptionsMonitor<GatewayOptions> options)
     {
         if (!settings.Enabled) return StatusCodes.Status503ServiceUnavailable;
         if (!settings.PartnerApprovalConfirmed || !settings.EgressWhitelistConfirmed ||
-            !settings.CompatibilityConfirmed || !settings.NetworkBoundaryConfirmed || !settings.CookiePolicyReviewed)
+            !settings.NetworkBoundaryConfirmed || !settings.CookiePolicyReviewed)
             return StatusCodes.Status503ServiceUnavailable;
         if (settings.CrmHosts == null || settings.AllowedClientNetworks == null || settings.PartnerCookieNames == null ||
             settings.PartnerCookieDomains == null || settings.AdditionalRequestHeaders == null ||
@@ -33,6 +33,9 @@ public sealed class GatewayPolicy(IOptionsMonitor<GatewayOptions> options)
             return StatusCodes.Status421MisdirectedRequest;
         var address = context.Connection.RemoteIpAddress;
         if (address?.IsIPv4MappedToIPv6 == true) address = address.MapToIPv4();
+        var localTest = settings.AllowLocalCompatibilityTest && environment.IsDevelopment() &&
+            address != null && IPAddress.IsLoopback(address) && publicOrigin.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase);
+        if (!settings.CompatibilityConfirmed && !localTest) return StatusCodes.Status503ServiceUnavailable;
         if (address == null || settings.AllowedClientNetworks.Length == 0 ||
             !settings.AllowedClientNetworks.Any(cidr => IPNetwork.TryParse(cidr, out var network) && network.Contains(address)))
             return StatusCodes.Status403Forbidden;

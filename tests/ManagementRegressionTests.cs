@@ -126,7 +126,7 @@ public class ManagementRegressionTests : MarshalByRefObject
 
     private void RazorChecks(string root)
     {
-        var names = new[] { "Employee/AddNew", "Employee/Edit", "Employee/Index", "Employee/_EmployeeForm", "Employee/UserProfile", "Home/Index", "Home/Branding", "SHBFinance/CreateLead", "SHBFinance/Leads", "SHBFinance/LeadDetail", "SHBFinance/Reports", "SHBFinance/_OverviewStats", "SHBFinance/_ReportLeadTable", "SHBFinance/_ReportBreakdowns", "Shared/_Layout", "Shared/_Menu", "Shared/_NavBar", "SFinance/Index" };
+        var names = new[] { "Employee/Login", "Employee/AddNew", "Employee/Edit", "Employee/Index", "Employee/_EmployeeForm", "Employee/UserProfile", "Home/Index", "Home/Branding", "SHBFinance/CreateLead", "SHBFinance/Leads", "SHBFinance/LeadDetail", "SHBFinance/Reports", "SHBFinance/_OverviewStats", "SHBFinance/_ReportLeadTable", "SHBFinance/_ReportBreakdowns", "Shared/_Layout", "Shared/_Menu", "Shared/_NavBar", "SFinance/Index" };
         var sources = new List<string>();
         using(var provider=new CSharpCodeProvider())
         {

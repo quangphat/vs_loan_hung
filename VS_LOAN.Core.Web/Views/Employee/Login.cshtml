@@ -1,232 +1,139 @@
-﻿@using VS_LOAN.Core.Web.Resources;
+@using VS_LOAN.Core.Web.Resources;
+@using VS_LOAN.Core.Web.Helpers;
 @{
-    ViewBag.Title = "";
     Layout = "";
+    var branding = AppBranding.Load();
 }
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <meta charset="utf-8" />
-    <title>Đăng nhập hệ thống kiểm duyệt hồ sơ @*Đăng nhập hệ thống hóa đơn điện tử*@</title>
-    <link href="/favicon.ico" rel="shortcut icon" />
-    <meta name="description" content="User login page" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-
-    <!-- bootstrap & fontawesome -->
-    <link href="~/Content/ace-master/assets/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="~/Content/ace-master/assets/font-awesome/4.2.0/css/font-awesome.min.css" />
-
-    <!-- text fonts -->
-    <link rel="stylesheet" href="~/Content/ace-master/assets/fonts/fonts.googleapis.com.css" />
-
-    <!-- ace styles -->
-    <link rel="stylesheet" href="~/Content/ace-master/assets/css/ace.min.css" />
-
-    <!--[if lte IE 9]>
-			<link rel="stylesheet" href="~/Content/ace-master/assets/css/ace-part2.min.css" />
-		<![endif]-->
-    <link rel="stylesheet" href="~/Content/ace-master/assets/css/ace-rtl.min.css" />
-
-    <!--[if lte IE 9]>
-		  <link rel="stylesheet" href="~/Content/ace-master/assets/css/ace-ie.min.css" />
-		<![endif]-->
-
-    <link href="~/Content/css/custom.css" rel="stylesheet" />
-    <link href="~/Content/css/Site.css" rel="stylesheet" />
-
-    <!-- HTML5 shim and Respond.js IE8 support of HTML5 elements and media queries -->
-
-    <!--[if lt IE 9]>
-		<script src="~/Content/ace-master/assets/js/html5shiv.min.js"></script>
-		<script src="~/Content/ace-master/assets/js/respond.min.js"></script>
-    <![endif]-->
-
-    <!-- basic scripts -->
-
-    <!--[if !IE]> -->
-    <script src="~/Content/ace-master/assets/js/jquery.2.1.1.min.js"></script>
-    <!-- <![endif]-->
-
-    <!--[if IE]>
-        <script src="~/Content/ace-master/assets/js/jquery.1.11.1.min.js"></script>
-        <![endif]-->
-
-    <!--[if !IE]> -->
-    <script type="text/javascript">
-        window.jQuery || document.write("<script src='~/Content/ace-master/assets/js/jquery.min.js'>" + "<" + "/script>");
-    </script>
-
-    <!-- <![endif]-->
-
-    <!--[if IE]>
-        <script type="text/javascript">
-         window.jQuery || document.write("<script src='~/Content/ace-master/assets/js/jquery1x.min.js'>"+"<"+"/script>");
-        </script>
-        <![endif]-->
-    <script type="text/javascript">
-        if ('ontouchstart' in document.documentElement) document.write("<script src='~/Content/ace-master/assets/js/jquery.mobile.custom.min.js'>" + "<" + "/script>");
-    </script>
-    <script src="~/Content/ace-master/assets/js/bootstrap.min.js"></script>
-
-    <!-- page specific plugin scripts -->
-    <script src="~/Content/ace-master/assets/js/fuelux.wizard.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/jquery.validate.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/additional-methods.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/bootbox.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/jquery.maskedinput.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/select2.min.js"></script>
-
-    <!-- ace scripts -->
-    <script src="~/Content/ace-master/assets/js/ace-elements.min.js"></script>
-    <script src="~/Content/ace-master/assets/js/ace.min.js"></script>
-    <script src="~/Scripts/blockui-master/jquery.blockUI.js"></script>
-    <script src="~/Scripts/common.js"></script>
-    <script src="~/Scripts/returnerror.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Đăng nhập cổng quản trị hồ sơ và nhân sự." />
+    <title>Đăng nhập | @branding.Title</title>
+    <link href="@Url.Content("~/favicon.ico")" rel="shortcut icon" />
+    <link href="@Url.Content("~/Content/css/login-modern.css")?v=20261201.1" rel="stylesheet" />
 </head>
-<body class="login-layout light-login">
-    <div class="main-container" id="panel_body">
-        <div class="main-content">
-            <div class="row">
-                <div class="col-sm-10 col-sm-offset-1">
-                    <div class="login-container">
-                        <div class="center">
-                            <h2>
-                                <span id="Login_Span_Header" class="red" style="font-size:17px; text-transform: uppercase; font-weight:bold">HỆ THỐNG KIỂM DUYỆT HỒ SƠ</span>
-                            </h2>
-                        </div>
-
-                        <div class="space-6"></div>
-
-                        <div class="position-relative">
-                            <div id="login-box" class="login-box visible widget-box no-border">
-                                <div class="widget-body">
-                                    <div class="widget-main">
-                                        <h4 class="header green lighter bigger">
-                                            <i class="ace-icon fa fa-unlock"></i>
-                                            Đăng nhập hệ thống
-                                        </h4>
-
-                                        <div class="space-6"></div>
-
-                                        <form id="form_login" autocomplete="off">
-                                            <div id="login_alert"></div>
-                                            <div class="space-2"></div>
-                                            <label class="block clearfix">
-                                                <span class="block input-icon input-icon-right">
-                                                    <input type="text" id="userName" name="userName" class="form-control" placeholder="@Global.NhanVien_Login_UserName_Placeholder" @*Tên đăng nhập*@ data-val="true" data-val-required="Vui lòng nhập tên đăng nhập" value="@ViewBag.UserName" />
-                                                    <i class="ace-icon fa fa-user"></i>
-                                                </span>
-                                                <span class="has-error" data-valmsg-for="userName" data-valmsg-replace="true"></span>
-                                            </label>
-                                            <label class="block clearfix">
-                                                <span class="block input-icon input-icon-right">
-                                                    <input type="password" id="password" name="password" class="form-control" placeholder="@Global.NhanVien_Login_Password_Placeholder" @*Mật khẩu*@ data-val="true" data-val-required="Vui lòng nhập mật khẩu" value="@ViewBag.Password" />
-                                                    <i class="ace-icon fa fa-lock"></i>
-                                                </span>
-                                                <span class="has-error" data-valmsg-for="password" data-valmsg-replace="true"></span>
-                                            </label>
-                                            <div class="space"></div>
-                                            <div class="clearfix">
-                                                <label class="inline">
-                                                    @if ((bool)ViewBag.SaveAccount == true)
-                                                    {
-                                                        <input type="checkbox" class="ace" id="rememberMe" name="rememberMe" checked="checked" />
-                                                    }
-                                                    else
-                                                    {
-                                                        <input type="checkbox" class="ace" id="rememberMe" name="rememberMe" />
-                                                    }
-                                                    <span class="lbl">&nbsp;@Global.NhanVien_Login_Span_LTTDN@*Lưu thông tin đăng nhập*@</span>
-                                                </label>
-
-                                                <button type="button" id="btn_login" class="width-auto pull-right btn btn-sm btn-primary">
-                                                    <i class="ace-icon fa fa-key"></i>
-                                                    <span class="bigger-110">@Global.NhanVien_Login_Button_DN@*Đăng nhập*@</span>
-                                                </button>
-                                            </div>
-
-                                            <div class="space-4"></div>
-                                        </form>
-                                    </div>
-                                    <!-- /.widget-main -->
-
-                                    <div class="toolbar clearfix">
-                                    </div>
-                                </div>
-                                <!-- /.widget-body -->
-                            </div>
-                            <!-- /.login-box -->
-                        </div>
-                        <!-- /.position-relative -->
+<body class="login-page">
+    <svg class="login-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+        <symbol id="login-icon-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6" /><rect x="14" y="3" width="7" height="7" rx="1.6" /><rect x="3" y="14" width="7" height="7" rx="1.6" /><rect x="14" y="14" width="7" height="7" rx="1.6" /></symbol>
+        <symbol id="login-icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2" /></symbol>
+        <symbol id="login-icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></symbol>
+        <symbol id="login-icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></symbol>
+        <symbol id="login-icon-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10.6 5.1A12.3 12.3 0 0 1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3 3.8M6.2 6.2A19.3 19.3 0 0 0 2 12s3.5 7 10 7a12.4 12.4 0 0 0 5.8-1.5M10 10a2.8 2.8 0 0 0 4 4" /></symbol>
+        <symbol id="login-icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" /></symbol>
+        <symbol id="login-icon-folder" viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z" /><path d="M3 9h18" /></symbol>
+        <symbol id="login-icon-check" viewBox="0 0 24 24"><path d="m7 12 3 3 7-7" /><rect x="3" y="3" width="18" height="18" rx="5" /></symbol>
+        <symbol id="login-icon-chart" viewBox="0 0 24 24"><path d="M4 3v17h17M8 15l4-5 4 2 5-7" /></symbol>
+        <symbol id="login-icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 0 1 4.8 1c0 2-2.4 2-2.4 4M12 17h.01" /></symbol>
+        <symbol id="login-icon-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v6m0 4h.01" /></symbol>
+    </svg>
+    <div class="login-shell">
+        <header class="login-topbar">
+            <div class="login-workspace-label">
+                <svg class="login-icon" aria-hidden="true"><use href="#login-icon-grid"></use></svg>
+                <span>CỔNG QUẢN TRỊ</span>
+                <span class="login-topbar-divider" aria-hidden="true"></span>
+                <span class="login-topbar-caption">Hồ sơ &amp; nhân sự</span>
+            </div>
+            <span class="login-internal-label">Không gian làm việc nội bộ</span>
+        </header>
+        <main class="login-card">
+            <section class="login-intro" aria-labelledby="login-intro-title">
+                <div class="login-brand">
+                    <div class="login-brand-logo"><img src="@Url.Content(branding.LogoUrl)" alt="Logo @branding.CompanyName" /></div>
+                    <span class="login-brand-title" id="Login_Span_Header">@branding.Title</span>
+                </div>
+                <div class="login-intro-copy">
+                    <span class="login-eyebrow">KẾT NỐI ĐỘI NGŨ · TỐI ƯU CÔNG VIỆC</span>
+                    <h2 id="login-intro-title">Quản lý tập trung.<br /><span>Vận hành hiệu quả.</span></h2>
+                    <p>Theo dõi hồ sơ, phối hợp đội ngũ và nắm bắt tiến độ trong cùng một không gian làm việc.</p>
+                </div>
+                <div class="login-workflow" aria-hidden="true">
+                    <div class="login-workflow-heading"><span>QUY TRÌNH HỒ SƠ</span><span class="login-workflow-dots"><i></i><i></i><i></i></span></div>
+                    <div class="login-workflow-step">
+                        <span class="login-workflow-icon"><svg class="login-icon"><use href="#login-icon-folder"></use></svg></span>
+                        <div><strong>Tiếp nhận hồ sơ</strong><span>Thông tin được quản lý tập trung</span></div>
+                        <span class="login-step-number">01</span>
+                    </div>
+                    <div class="login-workflow-step">
+                        <span class="login-workflow-icon"><svg class="login-icon"><use href="#login-icon-check"></use></svg></span>
+                        <div><strong>Kiểm duyệt &amp; xử lý</strong><span>Phối hợp rõ ràng giữa các bộ phận</span></div>
+                        <span class="login-step-number">02</span>
+                    </div>
+                    <div class="login-workflow-step">
+                        <span class="login-workflow-icon"><svg class="login-icon"><use href="#login-icon-chart"></use></svg></span>
+                        <div><strong>Theo dõi tiến độ</strong><span>Cập nhật trạng thái trong từng bước</span></div>
+                        <span class="login-step-number">03</span>
                     </div>
                 </div>
-                <!-- /.col -->
-            </div>
-            <!-- /.row -->
-        </div>
-        <!-- /.main-content -->
+                <div class="login-intro-footer"><span class="login-intro-line" aria-hidden="true"></span>Đồng hành cùng đội ngũ mỗi ngày.</div>
+            </section>
+            <section class="login-form-panel" aria-labelledby="login-title">
+                <div class="login-form-content" id="login-box">
+                    <div class="login-form-heading">
+                        <span class="login-form-eyebrow">CHÀO MỪNG TRỞ LẠI</span>
+                        <h1 id="login-title">Đăng nhập</h1>
+                        <p>Truy cập tài khoản để tiếp tục công việc của bạn.</p>
+                    </div>
+                    <form id="form_login" action="@Url.Action("DangNhap", "Employee")" method="post" novalidate>
+                        <div id="login_alert" class="login-alert" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
+                            <svg class="login-icon" aria-hidden="true"><use href="#login-icon-alert"></use></svg>
+                            <span data-login-error></span>
+                        </div>
+                        <div class="login-field">
+                            <label for="userName">Tên đăng nhập</label>
+                            <div class="login-input-wrap">
+                                <svg class="login-icon login-input-icon" aria-hidden="true"><use href="#login-icon-user"></use></svg>
+                                <input type="text" id="userName" name="userName" placeholder="@Global.NhanVien_Login_UserName_Placeholder" value="@ViewBag.UserName" autocomplete="username" autocapitalize="none" spellcheck="false" required data-val="true" data-val-required="Vui lòng nhập tên đăng nhập." aria-describedby="username_error" />
+                            </div>
+                            <span id="username_error" class="login-field-error" data-valmsg-for="userName" data-valmsg-replace="true"></span>
+                        </div>
+                        <div class="login-field">
+                            <label for="password">Mật khẩu</label>
+                            <div class="login-input-wrap">
+                                <svg class="login-icon login-input-icon" aria-hidden="true"><use href="#login-icon-lock"></use></svg>
+                                <input type="password" id="password" name="password" placeholder="@Global.NhanVien_Login_Password_Placeholder" value="@ViewBag.Password" autocomplete="current-password" required data-val="true" data-val-required="Vui lòng nhập mật khẩu." aria-describedby="password_error password_caps" />
+                                <button type="button" id="toggle_password" class="login-password-toggle" aria-label="Hiện mật khẩu" aria-controls="password" aria-pressed="false" title="Hiện mật khẩu" hidden>
+                                    <svg class="login-icon login-eye-show" aria-hidden="true"><use href="#login-icon-eye"></use></svg>
+                                    <svg class="login-icon login-eye-hide" aria-hidden="true"><use href="#login-icon-eye-off"></use></svg>
+                                </button>
+                            </div>
+                            <span id="password_error" class="login-field-error" data-valmsg-for="password" data-valmsg-replace="true"></span>
+                            <span id="password_caps" class="login-caps-hint" role="status" hidden>Caps Lock đang bật.</span>
+                        </div>
+                        <div class="login-options">
+                            <label class="login-remember" for="rememberMe">
+                                @if (ViewBag.SaveAccount == true)
+                                {
+                                    <input type="checkbox" id="rememberMe" name="rememberMe" checked="checked" />
+                                }
+                                else
+                                {
+                                    <input type="checkbox" id="rememberMe" name="rememberMe" />
+                                }
+                                <span>Nhớ thông tin đăng nhập</span>
+                            </label>
+                        </div>
+                        <button type="submit" id="btn_login" class="login-submit">
+                            <span class="login-submit-spinner" aria-hidden="true"></span>
+                            <span class="login-submit-label">@Global.NhanVien_Login_Button_DN</span>
+                            <svg class="login-icon login-submit-arrow" aria-hidden="true"><use href="#login-icon-arrow"></use></svg>
+                        </button>
+                        <noscript><p class="login-noscript">Vui lòng bật JavaScript trên trình duyệt để sử dụng trang đăng nhập.</p></noscript>
+                    </form>
+                    <div class="login-account-note"><svg class="login-icon" aria-hidden="true"><use href="#login-icon-lock"></use></svg><span>Sử dụng tài khoản được quản trị viên cấp.</span></div>
+                    <details class="login-help">
+                        <summary><svg class="login-icon" aria-hidden="true"><use href="#login-icon-help"></use></svg><span>Cần hỗ trợ đăng nhập?</span></summary>
+                        <p>Nếu quên mật khẩu hoặc chưa có tài khoản, vui lòng liên hệ quản trị viên để được hỗ trợ.</p>
+                    </details>
+                </div>
+                <span class="login-form-bottom">HỒ SƠ · NHÂN SỰ · BÁO CÁO</span>
+            </section>
+        </main>
+        <footer class="login-page-footer"><span>@branding.CompanyName</span><span>@branding.FooterText</span></footer>
     </div>
-
-    @*<script src="~/JSFunction/login.js"></script>*@
-    <script>
-        $("#userName").focus();
-        $("#userName").keypress(function (e) {
-            if (e.which == 13) {
-                $("#password").focus();
-            }
-        });
-        $("#password").keypress(function (e) {
-            if (e.which == 13) {
-                DoLogint(e);
-            }
-        });
-
-        $('#btn_login').click(function (evt) {
-            DoLogint(evt);
-        });
-        function addAlert(message) {
-            $('#login_alert').empty();
-            $('#login_alert').append(
-                    '<div class="alert alert-danger">' +
-                    '<button type="button" class="close" data-dismiss="alert"><i class="ace-icon fa fa-times"></i></button>' +
-                    '<strong><i class="ace-icon fa fa-exclamation-triangle bigger-120"></i></strong>' + message + '</div>');
-        }
-
-        function DoLogint(event) {
-            if ($("#form_login").validate()) {
-                showBlock($('#login-box'), strLoading);
-                $.ajax({
-                    type: "POST",
-                    datatype: "JSON",
-                    url: '/Employee/DangNhap',
-                    data: $('#form_login').serialize(),
-                    success: function (data) {
-                        debugger
-                        if (data.success == false) {
-                            addAlert(data.code);
-                            $("#userName").focus();
-                        }
-                        else {
-                            window.location = data.data;
-                        }
-                    },
-                    error: function (jqXHR, exception) {
-                        showError(jqXHR, exception);
-                        $('#login-box').unblock();
-                    },
-                    complete: function () {
-                        $('#login-box').unblock();
-                    },
-                });
-
-            }
-        }
-    </script>
-    <script>
-      var strLoading = '@Html.Raw(Global.Message_Loading)';
-    </script>
-
+    <script src="@Url.Content("~/Content/ace-master/assets/js/jquery.2.1.1.min.js")"></script>
+    <script src="@Url.Content("~/JSFunction/login.js")?v=20261201.1"></script>
 </body>
 </html>

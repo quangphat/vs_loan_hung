@@ -51,6 +51,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Controllers\SFinanceController.cs" />
+    <Compile Include="Controllers\SFinanceLocalAccessController.cs" />
     <Compile Include="Modules\SFinance\SFinanceAccess.cs" />
     <Content Include="Views\SFinance\Index.cshtml" />
     <Content Include="App_Data\SFinance\appsettings.json" />
@@ -1746,6 +1747,7 @@
     <Content Include="Views\Shared\_Footer.cshtml" />
     <Content Include="Views\Shared\_ShowMessage.cshtml" />
     <Content Include="Views\Employee\Login.cshtml" />
+    <Content Include="Content\css\login-modern.css" />
     <Content Include="Views\Employee\UserProfile.cshtml" />
     <Content Include="Views\NoAuthorities\Index.cshtml" />
     <Content Include="Views\NotPage\Index.cshtml" />

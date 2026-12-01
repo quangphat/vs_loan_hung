@@ -4,7 +4,7 @@ using Yarp.ReverseProxy.Forwarder;
 
 namespace SFinance.Gateway;
 
-public sealed class SafePartnerTransformer(GatewayOptions settings) : HttpTransformer
+public class SafePartnerTransformer(GatewayOptions settings) : HttpTransformer
 {
     private static readonly HashSet<string> PrivateHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -15,6 +15,7 @@ public sealed class SafePartnerTransformer(GatewayOptions settings) : HttpTransf
         "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Cache-Control", "Pragma",
         "If-None-Match", "If-Modified-Since", "If-Match", "If-Unmodified-Since", "Range", "If-Range",
         "User-Agent", "Origin", "Referer", "Sec-Fetch-Dest", "Sec-Fetch-Mode", "Sec-Fetch-Site",
+        "Sec-Fetch-User", "Sec-CH-UA", "Sec-CH-UA-Mobile", "Sec-CH-UA-Platform", "Upgrade-Insecure-Requests", "Priority",
         "Access-Control-Request-Method", "Access-Control-Request-Headers", "Connection", "Upgrade",
         "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions"
     };

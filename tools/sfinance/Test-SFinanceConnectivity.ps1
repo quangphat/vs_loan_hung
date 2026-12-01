@@ -1,4 +1,4 @@
-param([string]$OutputPath)
+param([string]$OutputPath,[switch]$PartnerApprovalConfirmed,[switch]$EgressWhitelistConfirmed)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $taskRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -28,6 +28,7 @@ try {
             $taskReport.PartnerHttpStatus = [int]$taskResponse.StatusCode
             $taskReport.ValidatedTlsConnection = $true
             $taskReport.ContentType = [string]$taskResponse.Content.Headers.ContentType
+            if ($taskResponse.Headers.Contains('CF-Ray')) { $taskReport.PartnerRequestId = @($taskResponse.Headers.GetValues('CF-Ray')) }
             $taskReport.SecurityHeaders = [ordered]@{}
             foreach ($taskHeader in @('Content-Security-Policy','X-Frame-Options','Strict-Transport-Security','Access-Control-Allow-Origin')) {
                 if ($taskResponse.Headers.Contains($taskHeader)) { $taskReport.SecurityHeaders[$taskHeader] = @($taskResponse.Headers.GetValues($taskHeader)) }
@@ -37,8 +38,9 @@ try {
             }
         } finally { $taskResponse.Dispose(); $taskRequest.Dispose() }
     } catch { $taskReport.PartnerCheckError = $_.Exception.GetBaseException().GetType().Name }
-    $taskReport.PermissionConfirmed = $false
-    $taskReport.ProxyActivated = $false
+    $taskReport.PermissionConfirmed = [bool]$PartnerApprovalConfirmed
+    $taskReport.EgressWhitelistConfirmed = [bool]$EgressWhitelistConfirmed
+    $taskReport.StartsProxy = $false
     New-Item -ItemType Directory -Path (Split-Path ([IO.Path]::GetFullPath($OutputPath)) -Parent) -Force | Out-Null
     $taskReport | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
     $taskReport | ConvertTo-Json -Depth 5

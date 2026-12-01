@@ -1,6 +1,37 @@
 # Truy cập SFinance từ CRM — thiết kế, mã chuẩn bị và vận hành
 
-Ngày đánh giá: 01/12/2026. **Đối tác chưa xác nhận cho phép truy cập qua reverse proxy/VPN và chưa xác nhận whitelist. Người dùng yêu cầu chỉ chuẩn bị phương án. Tất cả feature flag và cờ xác nhận tiếp tục là `false`.** Không có phiên đăng nhập SFinance, không thay đổi IIS Production, không kích hoạt proxy.
+Ngày cập nhật: 01/12/2026. **Người dùng đã xác nhận đối tác cho phép truy cập trung gian, whitelist đúng IP `115.79.5.244` và chấp nhận dùng cùng origin HTTP chỉ để thử local, nhằm giữ `localhost:5055/sfinance/...`. Production vẫn tắt và không áp dụng ngoại lệ này.** Chưa có phiên đăng nhập SFinance được kiểm thử; các request kiểm tra/Chrome mới vẫn nhận HTTP 403 từ đối tác.
+
+## Trạng thái triển khai Production
+
+- Đã triển khai CRM Release vào `C:\Users\Administrator\Desktop\shbfiance`, kiểm tra SHA256 của 1.605 file và khởi động IIS site `smbfinace`. Trang đăng nhập và CSS trả HTTP 200; endpoint session chỉ dùng local và file cấu hình App_Data trả 404. Cấu hình kết nối, khóa mã hóa và branding Production được giữ nguyên; manifest và kết quả ở `.verification/shbfiance-publish.json`, `.verification/shbfiance-deployment-result.json`.
+- Yêu cầu bật Production đã được tiếp nhận. Kiểm tra hiện tại: IIS chỉ có binding HTTP `*:80:`, không có chứng thư hợp lệ cho `crm.vietstargroup.vn`; không dùng chứng thư self-signed local cho Production. DNS CRM trỏ về `115.79.5.244`; hai tên dự kiến `sfinance.vietstargroup.vn` và `sfinance-gateway.vietstargroup.vn` chưa có bản ghi A. Chưa có hostname gateway và CIDR người dùng được xác định.
+- Đã publish riêng gateway Release tại `.verification/publish/sfinance-gateway-production`, 28 file; `web.config` đặt rõ `ASPNETCORE_ENVIRONMENT=Production`, không kèm `appsettings.Development.json`. Gói vẫn tắt forwarding và local facade, chưa gắn IIS hoặc mở cổng public. Runtime global đang có ASP.NET Core 6/7/8; cần chuẩn bị runtime/Hosting Bundle .NET 10 phù hợp trước khi chạy gói này bằng IIS. SDK portable dùng để build không thay thế việc chuẩn bị hosting Production.
+- Kiểm tra kết nối lúc **08:26:10 ngày 01/12/2026 (Việt Nam)**: IP đầu ra `115.79.5.244`, TLS hợp lệ, GET login đối tác vẫn HTTP **403**, `CF-Ray: a62e737dac51095c-HKG`. Báo cáo không chứa giá trị cookie/token: `.verification/sfinance-production-enable-connectivity.json`. Cần phía đối tác đối chiếu request này để xác định nguyên nhân; chưa kết luận whitelist sai.
+- Chưa bật chuyển tiếp đăng nhập trên HTTP Production. Cần cấu hình HTTPS CRM và gateway, giới hạn mạng người dùng, rồi kiểm thử cookie và tương thích thật trước khi bật các cờ tương ứng. Xác nhận quyền truy cập/whitelist trước đó của người dùng vẫn được giữ nguyên.
+
+## Trạng thái đang chạy trên máy local
+
+- Điểm vào đang chạy: **`http://localhost:5055/sfinance/login?returnUrl=%2Flist-all`**. Kestrel giữ cổng 5055 và chuyển riêng `/sfinance/*` sang đối tác; các route CRM được chuyển tới IIS Express ở `127.0.0.1:5056`. URL không đổi sang hostname gateway khi dùng điểm vào này.
+- Trước mỗi request đối tác, facade kiểm tra session CRM qua endpoint nội bộ chỉ đọc `SFinanceLocalAccess/Index`; chỉ chấp nhận HTTP 204, timeout 10 giây. Chưa đăng nhập thì chuyển tới login CRM; endpoint này trả 404 khi truy cập qua cổng public local 5055.
+- Gateway lắng nghe **loopback** `127.0.0.1:5055` và `127.0.0.1:5444`; IIS Express ở loopback 5056/5443. Phương án cô lập origin HTTPS `https://sfinance-gateway.localhost:5444/` vẫn có để kiểm tra riêng.
+- Chế độ cùng origin cần cả `LocalFacadeEnabled=true`, `LocalSharedOriginApproved=true`, môi trường Development, Host localhost/port đúng và remote IP loopback. Gateway từ chối khởi động ở Production nếu có bật facade. Chỉ phần localhost HTTP được người dùng chấp nhận; TLS tới website đối tác vẫn được kiểm tra đầy đủ.
+- Prefix được bỏ đúng một lần khi gửi upstream; Location và cookie Path được chuyển về `/sfinance`. Cookie/header CRM bị lọc trước khi gửi đối tác; cookie đối tác cũng bị lọc ở nhánh chuyển tới CRM. Origin/Referer được kiểm tra đúng local authority trước khi ánh xạ sang origin đối tác; không bỏ CSRF token/CSP.
+- Tài nguyên, link, form và fetch có URL gốc `/...` với Referer dưới `/sfinance` nhận redirect 307 về prefix trước khi forwarding. 307 giữ method/body của POST. Request cùng đường dẫn từ trang CRM vẫn đi tới CRM. Không sửa HTML/JS hoặc gỡ CSP/SRI để ép tương thích.
+- **Giới hạn:** JavaScript dùng `history.pushState` về root, request không có Referer, WebSocket ở root hoặc URL tuyệt đối tới domain đối tác có thể thoát prefix. Không thể khẳng định toàn bộ điều hướng/CSS/login đã hoạt động khi chưa kiểm thử phiên thật. Cùng origin cho phép JavaScript đối tác truy cập origin CRM; đây là ngoại lệ local người dùng đã chấp nhận, không phải bảo đảm cô lập tương đương hostname riêng.
+- `AllowLocalCompatibilityTest=true` chỉ dùng cho Development, request loopback và hostname `.localhost`. Không đánh dấu `CompatibilityConfirmed`/`ProxyCompatibilityConfirmed` là đã đạt khi chưa kiểm thử website thật. Cơ chế local không bỏ qua TLS, network gate, Origin/Referer, cookie/header policy hoặc quyền truy cập đối tác.
+- Đã tạo chứng thư local 30 ngày với SAN `localhost` và `sfinance-gateway.localhost`, private key không export; trust public certificate trong CurrentUser Root của tài khoản chạy thử. Thêm một hosts mapping và HTTP.sys SSL binding `127.0.0.1:5443`. Không thay site/binding/certificate Production.
+- HTTPS CRM trả 200 ở trang login. Gateway trả nguyên trang lỗi SFinance/Cloudflare với HTTP 403; nội dung cho biết không tìm thấy trang yêu cầu. Chưa xác định được rule phía đối tác gây 403; không có bằng chứng login hoặc nghiệp vụ đã hoạt động.
+- Mẫu đối chiếu gửi quản trị đối tác: GET login từ IP `115.79.5.244`, lúc `2026-12-01T00:44:51Z` (07:44:51 Việt Nam), HTTP 403, `CF-Ray: a62e36f70a480451-HKG`. Kiểm tra cả whitelist và các rule Cloudflare/WAF theo request ID; không suy đoán rằng whitelist chưa có hoặc tìm cách vượt rule.
+- Cookie allowlist local chỉ gồm `__cf_bm` quan sát trên trang lỗi, đã kiểm tra Secure/HttpOnly/Domain. Cookie/token đăng nhập thật và API cần review tiếp khi có thể tải trang login; Authorization vẫn mặc định chặn.
+
+Khởi động lại bản local (PowerShell chạy với quyền quản lý certificate/HTTP.sys):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sfinance\Start-SFinanceLocal.ps1
+```
+
+Script dùng SDK .NET 10 portable đã chuẩn bị hoặc `dotnet` cài sẵn, cần build gateway Release và CRM trước. Các tiến trình chạy ẩn, manifest ở `.verification/sfinance-local/state.json`. Nếu local certificate hết hạn, dừng và gỡ setup local bằng lệnh cleanup trong mục rollback rồi tạo lại. Không dùng chứng thư local cho Production.
 
 ## 1. Kết luận kiến trúc và kế hoạch
 
@@ -38,7 +69,7 @@ Kế hoạch đã áp dụng:
 
 Một VPN chỉ cài trên server không tự đổi IP đầu ra của browser người dùng. Cần VPN client hoặc mạng nội bộ định tuyến browser tới đích qua gateway/NAT đã được phép. Link CRM lúc đó chỉ mở URL thật của SFinance.
 
-Không phục vụ HTML/JavaScript đối tác tại `crm.vietstargroup.vn/sfinance/*`: cùng origin cho phép JavaScript đối tác truy cập storage và gọi endpoint CRM bằng credential của browser. Lọc cookie ở server không loại bỏ quyền cùng origin đó. Các URL gốc `/login`, `/api`, `/assets` còn có thể rơi vào route CRM. Khác cổng trên cùng hostname không cô lập cookie.
+Trên Production, không phục vụ HTML/JavaScript đối tác tại `crm.vietstargroup.vn/sfinance/*`: cùng origin cho phép JavaScript đối tác truy cập storage và gọi endpoint CRM bằng credential của browser. Lọc cookie ở server không loại bỏ quyền cùng origin đó. Ngoại lệ local hiện tại đã được người dùng chấp nhận riêng, không thay kết luận bảo mật Production. Các URL gốc `/login`, `/api`, `/assets` còn có thể rơi vào route CRM. Khác cổng trên cùng hostname không cô lập cookie.
 
 Vì vậy yêu cầu `/sfinance` được đáp ứng dưới dạng **điểm vào có kiểm tra quyền**, sau đó redirect tới domain thật qua VPN hoặc tới root của hostname gateway riêng. Nếu bắt buộc thanh địa chỉ luôn giữ `/sfinance` và không chấp nhận đổi origin, chưa có giải pháp tổng quát đáp ứng đồng thời bảo mật và giữ nguyên toàn bộ website; cần trao đổi lại với đối tác.
 
@@ -108,19 +139,22 @@ Gateway cũng có thể gặp CAPTCHA/WAF, device fingerprint, WebAuthn, hardcod
 | `VS_LOAN.Core.Web/Modules/SFinance/SFinanceAccess.cs` | Options, interface/settings JSON, service quyết định và chặn theo điều kiện |
 | `VS_LOAN.Core.Web/Controllers/SFinanceController.cs` | GET có `CheckPermission` hiện có, 503 khi tắt, no-store và redirect cấu hình cố định khi đủ điều kiện |
 | `VS_LOAN.Core.Web/Views/SFinance/Index.cshtml` | Trang trạng thái bằng layout CRM |
-| `VS_LOAN.Core.Web/App_Data/SFinance/appsettings*.json` | Cấu hình base, Development, Production mặc định tắt; App_Data không phục vụ trực tiếp |
+| `VS_LOAN.Core.Web/App_Data/SFinance/appsettings*.json` | Base/Production tắt; Development bật local pilot; App_Data không phục vụ trực tiếp |
 | `VS_LOAN.Core.Web/App_Start/UnityConfig.cs` | Đăng ký `ISFinanceSettings`, `ISFinanceAccessService` |
-| `VS_LOAN.Core.Web/App_Start/RouteConfig.cs` | Route chính xác `/sfinance` |
+| `VS_LOAN.Core.Web/App_Start/RouteConfig.cs` | Route chính xác `/sfinance` và `/sfinance/login`; không catch-all tại MVC |
+| `VS_LOAN.Core.Web/Controllers/SFinanceLocalAccessController.cs` | Session check read-only, chỉ Development/loopback, không đổi login CRM |
 | `VS_LOAN.Core.Web/VS_LOAN.Core.Web.csproj` | Bao gồm source/view/config mới khi build/publish |
 | `SFinance.Gateway/SFinance.Gateway.csproj`, `global.json` | Project ASP.NET Core `net10.0` độc lập, SDK ổn định .NET 10 |
 | `SFinance.Gateway/Program.cs` | DI/IHttpForwarder, transport không lưu cookie, logging tối thiểu, middleware chặn rồi mới forwarding |
 | `SFinance.Gateway/GatewayOptions.cs`, `GatewayPolicy.cs` | Feature flag, xác nhận, HTTPS/Host/CIDR/Origin/verb/body/auth policy |
 | `SFinance.Gateway/SafePartnerTransformer.cs` | Lọc header/cookie, kiểm tra và đổi redirect/cookie Domain có giới hạn |
+| `SFinance.Gateway/LocalCrmFacade.cs`, `LocalPrefixTransformer.cs` | Facade HTTP Development đã được người dùng chấp nhận; tách nhánh CRM/đối tác và giữ prefix |
 | `SFinance.Gateway/appsettings*.json`, `web.config` | Môi trường riêng, IIS ANCM in-process, giới hạn upload, stdout log tắt |
 | `tests/SFinanceAccessTests.cs`, `run-sfinance-access-tests.ps1` | Kiểm thử module CRM |
 | `tests/SFinance.Gateway.Tests/` | Console test .NET 10, synthetic context và real YARP với fake HTTP transport; không gọi SFinance |
 | `tests/ManagementRegressionTests.cs` | Thêm view SFinance vào kiểm tra Razor và compile view hiện có |
 | `tools/sfinance/Test-SFinanceConnectivity.ps1` | Kiểm tra egress/DNS/TLS/status đã được mô tả |
+| `tools/sfinance/Start-SFinanceLocal.ps1`, `Stop-SFinanceLocal.ps1` | Thiết lập/chạy HTTPS loopback và rollback riêng cho Development |
 | `.gitignore`, tài liệu này | Bỏ qua build output và hướng dẫn vận hành |
 
 NuGet mới: **`Yarp.ReverseProxy` 2.3.0** trong gateway. `Microsoft.AspNetCore.App` lấy từ shared framework .NET 10. CRM dùng Newtonsoft.Json và Unity đã có, không thêm package mới. Test console không thêm test framework NuGet. Không thêm YARP vào solution CRM cũ để tránh kéo framework mới vào build hiện tại.
@@ -146,7 +180,7 @@ Source đầy đủ đã nằm trong các file ở bảng trên. Nội dung base
 }
 ```
 
-Loader đọc base rồi merge `appsettings.Development.json` hoặc `appsettings.Production.json` theo biến **`SFINANCE_ENVIRONMENT`**; mặc định Production, giá trị khác bị chặn. Môi trường override đang đặt `Enabled=false` và `AccessMode=Disabled`, nên chỉ đổi base không làm tính năng bật. Cấu hình lỗi/thiếu hoặc đọc thất bại đều trả trạng thái không khả dụng. File chỉ chứa URL và policy, không có credential.
+Loader đọc base rồi merge `appsettings.Development.json` hoặc `appsettings.Production.json` theo biến **`SFINANCE_ENVIRONMENT`**; mặc định Production, giá trị khác bị chặn. Production đặt `Enabled=false`, `AccessMode=Disabled` và loader luôn vô hiệu local pilot trong Production. Development hiện bật ReverseProxy, ghi nhận hai xác nhận của người dùng, đặt `AllowLocalCompatibilityTest=true`, `LocalHttpsOrigin=https://localhost:5443/`, `GatewayOrigin=https://sfinance-gateway.localhost:5444/`. Cấu hình lỗi/thiếu hoặc đọc thất bại đều trả trạng thái không khả dụng. File chỉ chứa URL và policy, không có credential.
 
 Trong tương lai: `AccessMode=Vpn` chỉ redirect tới login đối tác sau các cờ cho phép, whitelist và kiểm tra HTTPS. `AccessMode=ReverseProxy` còn cần `ProxyCompatibilityConfirmed=true` và `GatewayOrigin` là HTTPS root của hostname riêng, khác hostname CRM và đối tác. `RequireHttps=false` làm truy cập bị chặn, không trở thành cách bỏ HTTPS. Không thêm tham số `url`/`returnUrl` từ người dùng làm đích proxy.
 
@@ -181,7 +215,21 @@ Base `SFinance.Gateway/appsettings.json`:
 }
 ```
 
-Gateway dùng quy tắc cấu hình ASP.NET Core: base, `appsettings.{ASPNETCORE_ENVIRONMENT}.json`, biến môi trường/command line. Production/Development đều có cờ tắt. Kiểm tra **cấu hình hiệu lực**, bao gồm biến `SFinanceGateway__Enabled`, khi rollback; không chỉ nhìn base JSON.
+Gateway dùng quy tắc cấu hình ASP.NET Core: base, `appsettings.{ASPNETCORE_ENVIRONMENT}.json`, biến môi trường/command line. Production tắt cả feature và `LocalFacadeEnabled`/`LocalSharedOriginApproved`. Development hiện dùng HTTPS loopback 5444 và HTTP loopback 5055, `AllowLocalCompatibilityTest=true`. Kestrel chọn chứng thư subject `sfinance-gateway.localhost` từ LocalMachine/My, `AllowInvalid=false`. Kiểm tra **cấu hình hiệu lực**, bao gồm biến `SFinanceGateway__Enabled`, khi rollback; không chỉ nhìn base JSON. Khi publish Production phải đặt rõ `ASPNETCORE_ENVIRONMENT=Production`.
+
+Các key chỉ dành cho bản thử được người dùng chấp nhận:
+
+```json
+{
+  "LocalFacadeEnabled": true,
+  "LocalSharedOriginApproved": true,
+  "LocalFacadeOrigin": "http://localhost:5055/",
+  "LocalCrmBackendOrigin": "http://localhost:5056/",
+  "PartnerLoginPathAndQuery": "/login?returnUrl=%2Flist-all"
+}
+```
+
+Chúng nằm dưới `SFinanceGateway` trong Development JSON; `AllowedHosts` có `localhost` và hostname gateway, `Urls` chỉ bind 127.0.0.1. Không trỏ backend về cùng cổng facade để tránh vòng lặp. Facade không cache kết quả auth, không theo redirect của session check, không chuyển Cookie/Token đối tác sang session CRM.
 
 `AllowedHosts` phải là hostname gateway thực tế đã được chọn; không dùng `*`. `PublicOrigin` và `UpstreamOrigin` chỉ nhận HTTPS root, không userinfo/query/fragment. `AllowedClientNetworks` cần các CIDR của VPN/mạng được phép, không `0.0.0.0/0` hoặc `::/0`; mặc định rỗng chặn toàn bộ. Không lấy IP client từ `X-Forwarded-For` do browser gửi.
 
@@ -202,7 +250,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run-project.ps1
 
 Nếu IIS Express đã chạy cổng 5055, dùng tiến trình đó; không khởi động trùng. Trên máy khác dùng MSBuild/Visual Studio phù hợp thay đường dẫn công cụ, không dùng `dotnet run` với MVC 5. SDK 7 chỉ là công cụ build cũ sẵn có của workspace, không phải runtime gateway khuyến nghị.
 
-Mở `http://localhost:5055/sfinance`. Chưa đăng nhập CRM sẽ qua luồng login hiện tại. Đã đăng nhập sẽ thấy trang chưa bật, HTTP 503 và không gọi SFinance. Đây là kết quả đúng với cấu hình hiện tại. `/sfinance/api/...` không phải đường proxy. Không dùng HTTP localhost để gửi mật khẩu SFinance qua proxy.
+Với lệnh chạy CRM thông thường và môi trường mặc định Production, `http://localhost:5055/sfinance` vẫn bị tắt. Để dùng bản local đã bật, chạy `tools/sfinance/Start-SFinanceLocal.ps1` như mục đầu. Đăng nhập CRM tại cổng 5055 rồi mở `/sfinance/login?returnUrl=%2Flist-all`. Nhánh này giữ prefix trên cùng origin theo xác nhận riêng của người dùng; tuyệt đối không mang cấu hình HTTP/cùng origin này ra Production.
 
 Chạy các kiểm thử không dùng database:
 
@@ -211,7 +259,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-sfinance-access-
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-management-tests.ps1
 ```
 
-### Gateway chuẩn bị, không bật forwarding
+### Build/test gateway và chạy local
 
 Cài SDK .NET 10 ổn định trên máy phát triển. Tại thư mục gateway để áp dụng `global.json`:
 
@@ -220,14 +268,15 @@ Set-Location .\SFinance.Gateway
 dotnet restore
 dotnet build -c Release
 dotnet run --project ..\tests\SFinance.Gateway.Tests\SFinance.Gateway.Tests.csproj -c Release
-dotnet run --no-launch-profile
 ```
 
-GET `http://localhost:5088/` nhận 503 khi tắt; chỉ bind loopback. Không dùng IP public của máy để thử. Fake transport trong tests không kết nối đối tác. Mọi thử nghiệm bật thật sau này cần hostname test riêng, chứng thư được tin cậy đúng cách, network allowlist và sự cho phép. Khác port `localhost` không đáp ứng cô lập cookie.
+Để chạy, quay về repo và dùng `tools/sfinance/Start-SFinanceLocal.ps1`; script chuyển IIS Express về 5056 trước khi gateway nhận 5055. Không chạy `dotnet run` đồng thời với các tiến trình do script đã khởi động vì sẽ trùng cổng. Khi sửa DLL gateway cần dừng đúng gateway local trước build trên Windows để tránh file đang được sử dụng, sau đó khởi động lại script.
+
+Development hiện cần chứng thư do script local tạo và bind HTTPS 5444/HTTP 5055. Nếu chỉ kiểm tra trạng thái tắt, đặt `ASPNETCORE_ENVIRONMENT=Production` rồi chạy; base bind loopback HTTP 5088 và trả 503. Không dùng IP public của máy để thử. Fake transport trong tests không kết nối đối tác. Khác port `localhost` không đáp ứng cô lập cookie.
 
 ## 9. HTTPS và publish IIS Production
 
-**Chưa thực hiện các thao tác dưới đây trên Production.** Tên gateway/domain chưa được quyết định; không tạo binding giả. Cần kiểm tra quyền truy cập, IP egress, compatibility và quản trị mạng trước khi vận hành.
+**CRM đã được triển khai, gateway chưa được kích hoạt trên Production.** Tên gateway/domain chưa được quyết định; không tạo binding giả. Các bước HTTPS, giới hạn mạng và kiểm thử tương thích dưới đây chưa hoàn thành. Người dùng đã xác nhận quyền truy cập trung gian và whitelist IP.
 
 ### Điều kiện trước khi bật
 
@@ -247,7 +296,7 @@ Dùng quy trình publish MVC 5 hiện có; ví dụ chỉ tạo artifact trong w
 & 'C:\Program Files\dotnet\dotnet.exe' 'C:\Program Files\dotnet\sdk\7.0.410\MSBuild.dll' '.\VS_LOAN.Core.Web\VS_LOAN.Core.Web.csproj' /t:Build /p:Configuration=Release /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishProfile=LOAN /p:publishUrl=C:\vietbank\vs_loan_hung\artifacts\publish\crm /p:DeleteExistingFiles=false /p:ExcludeApp_Data=false /nologo
 ```
 
-Lệnh publish là hướng dẫn, chưa chạy trong đợt này. Kiểm tra artifact có DLL mới, view và cả ba JSON dưới `App_Data/SFinance`. Không sao chép config database/credential Development đè Production. Backup artifact/config hiện tại, dùng lịch triển khai phù hợp và quy trình `app_offline.htm` hiện có nếu cần; giữ flag tắt khi copy. CRM vẫn ở app pool .NET CLR v4.0 như trước.
+Lệnh trên là ví dụ khi máy có đầy đủ Web Publishing targets. Máy hiện tại dùng target shim nên đợt triển khai đã build Release bằng MSBuild và đóng gói Content/DLL bằng script riêng, giữ cấu hình vận hành từ bản đang deploy. Gói có view và JSON base/Production dưới `App_Data/SFinance`, loại JSON Development. Đã backup, dùng `app_offline.htm`, dừng đúng pool khi copy, kiểm tra SHA256 rồi mở lại site. Không sao chép credential Development đè Production. CRM vẫn dùng app pool .NET CLR v4.0; SFinance giữ tắt.
 
 ### Đóng gói gateway riêng
 
@@ -271,17 +320,20 @@ Tắt IIS access logging/FREB/body capture trên **site gateway**, hoặc thiế
 Kết quả hiện tại:
 
 - CRM build Debug thành công: **0 lỗi, 17 warning** của source/reference hiện có; log `.verification/sfinance-crm-build.log`. Không xác nhận đã xử lý các warning ngoài phạm vi.
-- **23 kiểm thử SFinance access đạt**; **59 kiểm thử management/Razor không database đạt**, bao gồm parse/compile view mới.
+- **36 kiểm thử SFinance access đạt**; **59 kiểm thử management/Razor không database đạt** sau thay đổi prefix local, bao gồm parse/compile view mới, route login và từ chối returnUrl ngoài origin.
 - Gateway và project test build Release bằng SDK **10.0.404**: **0 lỗi, 0 warning**. SDK được tải cục bộ trong `.verification/dotnet10`, đối chiếu SHA512 từ release metadata chính thức; không thay SDK toàn hệ thống hay cài Hosting Bundle trên IIS.
-- **59 kiểm thử gateway đạt**, dùng context giả lập và `IHttpForwarder` thật với fake transport; không gửi request tới đối tác. Bao gồm đường dẫn bắt đầu bằng `//` để bảo đảm không thay hostname gateway khi tạo URL redirect.
+- **82 kiểm thử gateway đạt**, dùng context giả lập và `IHttpForwarder` thật với fake transport; không gửi request tới đối tác. Bao gồm local facade bị chặn trong Production/từ client không loopback, session check phải đúng 204, redirect/cookie prefix, giữ query/body, lọc cookie hai chiều và kiểm tra Origin.
 - Smoke localhost: `/sfinance` khi chưa đăng nhập trả **302** về route login hiện có (`/`); `/sfinance/api/probe` trả **404**; `/Employee/Login` trả **200**.
-- Gateway tắt chạy tạm trên loopback `localhost:5088` trả **503**, `Cache-Control: no-store`, nội dung chung; tiến trình test đã dừng. CRM IIS Express ở cổng 5055 được giữ nguyên.
+- Đợt chuẩn bị đã kiểm tra gateway tắt trả 503. Hiện CRM local đã restart với binding 5055/5443 trên loopback; gateway HTTPS 5444 đang chạy. GET trang login CRM HTTP/HTTPS trả 200; GET login SFinance qua gateway trả nguyên HTTP 403 của đối tác; chứng thư được kiểm tra bình thường, không callback bỏ SSL.
+- Đã chạy stop/start local thành công, phục hồi và bật lại hai tiến trình; gateway live từ chối Origin ngoài trước khi forwarding. Chưa chạy cleanup xóa certificate/hosts vì bản local đang được giữ hoạt động.
+- Sau khi bật facade, smoke thật: login CRM cổng 5055 trả 200; URL SFinance yêu cầu login CRM (302); endpoint session nội bộ bị ẩn (404 ở 5055, 401 khi chưa có session ở 5056); returnUrl tuyệt đối bị chặn 400. Chrome test bằng cookie giả xác nhận vẫn giữ được Secure cookie trên HTTP localhost; không bỏ thuộc tính Secure.
+- Rollback bản facade đã chạy thử: dừng gateway/IIS Express local, khôi phục CRM HTTP 5055 trả 200, rồi khởi động lại bản prefix thành công. Các listener đang giữ là 5055/5056/5443/5444 trên 127.0.0.1.
 
-Không có migration database cho chức năng này. Chưa test view trạng thái bằng một phiên CRM đã đăng nhập thực tế; đã kiểm tra controller/filter/service và compile Razor. Chưa publish artifact, chưa thay HTTPS/binding/firewall Production, chưa kiểm thử hoạt động website SFinance.
+Không có migration database cho chức năng SFinance này. Chưa test redirect bằng phiên CRM đã đăng nhập thực tế sau restart; đã kiểm tra controller/filter/service và compile Razor. Đã publish/deploy CRM và chuẩn bị gói gateway như mục trạng thái Production; chưa thay HTTPS/binding/firewall Production, chưa đăng nhập SFinance hay kiểm thử nghiệp vụ đối tác. Báo cáo kết nối mới nhất `.verification/sfinance-production-enable-connectivity.json` ghi nhận hai xác nhận của người dùng và kết quả 403 thực tế.
 
 | Mã | Ca kiểm thử / tiêu chí đạt | Trạng thái |
 |---|---|---|
-| SF01 | Flag tắt, thiếu approval/whitelist/compatibility/network/cookie review: không có upstream traffic; 503 hoặc chặn phù hợp | Unit gate; live partner không chạy |
+| SF01 | Flag tắt, thiếu approval/whitelist/network/cookie review: không có upstream traffic; Production thiếu compatibility phải chặn | Unit gate; GET login thật qua local pilot nhận 403 |
 | SF02 | `/sfinance` yêu cầu login CRM; route CRM cũ và API không bị gateway bắt | Unit route/filter; smoke 302 entry / 404 subpath / 200 login đạt |
 | SF03 | HTTP, sai Host, giả XFF/Origin/Referer, CIDR rỗng/toàn Internet, CONNECT bị chặn; không open proxy | Gateway fake-context test |
 | SF04 | Login SFinance bằng account thử được cấp; không tự đăng nhập từ CRM; MFA/CAPTCHA hoạt động | Chưa được phép kiểm thử |
@@ -300,6 +352,20 @@ Không có migration database cho chức năng này. Chưa test view trạng th�
 Không đánh dấu các chức năng website đối tác là “đạt” từ unit test hoặc trang 403. Trước khi nghiệm thu cần tài khoản test do đối tác cấp, dữ liệu được phép và kiểm tra trên đúng cấu hình IIS/HTTPS/network Production-like. Các tác vụ làm thay đổi dữ liệu thật cần phạm vi thử riêng được thống nhất.
 
 ## 11. Rollback
+
+Rollback bản local đang chạy, giữ sẵn chứng thư/hosts để có thể bật lại:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sfinance\Stop-SFinanceLocal.ps1
+```
+
+Gỡ thêm đúng SSL binding, certificate/trust và dòng hosts do công cụ tạo (không đụng certificate/site khác):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\sfinance\Stop-SFinanceLocal.ps1 -RemoveLocalHttpsSetup
+```
+
+Hai lệnh khôi phục CRM HTTP 5055 với cấu hình Production/tắt SFinance. Với môi trường triển khai thật:
 
 1. Đặt `SFinance.Enabled=false`, `AccessMode=Disabled` ở cấu hình môi trường CRM hiệu lực. Với gateway, đặt `SFinanceGateway.Enabled=false`; xóa/sửa biến môi trường hay command-line override đang bật. Recycle app pool cần thiết để đảm bảo cấu hình đã áp dụng.
 2. Dừng site gateway hoặc khóa binding/firewall/network route. Chỉ tắt link CRM không chặn được người dùng giữ bookmark gateway hoặc WebSocket còn mở; cần đóng kết nối/stop gateway khi thu hồi quyền.

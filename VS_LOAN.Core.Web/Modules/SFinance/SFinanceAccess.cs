@@ -15,6 +15,8 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
         public bool RequireHttps { get; set; }
         public string PartnerLoginUrl { get; set; }
         public string GatewayOrigin { get; set; }
+        public bool AllowLocalCompatibilityTest { get; set; }
+        public string LocalHttpsOrigin { get; set; }
 
         public SFinanceOptions()
         {
@@ -46,7 +48,13 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
             var overridePath = Path.Combine(directory, "appsettings." + environment + ".json");
             if (File.Exists(overridePath))
                 document.Merge(JObject.Parse(File.ReadAllText(overridePath)), new JsonMergeSettings { MergeArrayHandling = MergeArrayHandling.Replace });
-            return document["SFinance"] == null ? new SFinanceOptions() : document["SFinance"].ToObject<SFinanceOptions>();
+            var options = document["SFinance"] == null ? new SFinanceOptions() : document["SFinance"].ToObject<SFinanceOptions>();
+            if (options != null && environment != "Development")
+            {
+                options.AllowLocalCompatibilityTest = false;
+                options.LocalHttpsOrigin = null;
+            }
+            return options;
         }
     }
 
@@ -69,7 +77,7 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
 
     public interface ISFinanceAccessService
     {
-        SFinanceAccessDecision Evaluate(Uri crmRequestUrl, bool isSecureConnection);
+        SFinanceAccessDecision Evaluate(Uri crmRequestUrl, bool isSecureConnection, bool isLocalRequest = false, string returnUrl = null);
     }
 
     public sealed class SFinanceAccessService : ISFinanceAccessService
@@ -78,7 +86,7 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
 
         public SFinanceAccessService(ISFinanceSettings settings) { _settings = settings; }
 
-        public SFinanceAccessDecision Evaluate(Uri crmRequestUrl, bool isSecureConnection)
+        public SFinanceAccessDecision Evaluate(Uri crmRequestUrl, bool isSecureConnection, bool isLocalRequest = false, string returnUrl = null)
         {
             SFinanceOptions options;
             try { options = _settings.Read(); }
@@ -88,14 +96,30 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
             if (!options.PartnerApprovalConfirmed || !options.EgressWhitelistConfirmed)
                 return SFinanceAccessDecision.Blocked("Kênh truy cập SFinance đang chờ xác nhận. Vui lòng liên hệ quản trị viên.");
             // Do not accept an X-Forwarded-Proto value from the browser as proof of HTTPS.
-            if (!options.RequireHttps || !isSecureConnection || crmRequestUrl == null || crmRequestUrl.Scheme != Uri.UriSchemeHttps)
+            if (!options.RequireHttps || crmRequestUrl == null)
                 return SFinanceAccessDecision.Blocked("Vui lòng truy cập CRM bằng kết nối HTTPS để mở SFinance.");
             Uri login;
-            if (!TryHttps(options.PartnerLoginUrl, out login))
-                return SFinanceAccessDecision.Blocked("Kênh truy cập SFinance hiện chưa sẵn sàng.");
+            if (!TryHttps(options.PartnerLoginUrl, out login) || (returnUrl != null && !IsValidPartnerReturnUrl(returnUrl)))
+                return SFinanceAccessDecision.Blocked("Đường dẫn truy cập SFinance không hợp lệ.");
+            if (returnUrl != null)
+            {
+                var query = System.Web.HttpUtility.ParseQueryString(login.Query);
+                query["returnUrl"] = returnUrl;
+                login = new UriBuilder(login) { Query = query.ToString() }.Uri;
+            }
+            var localTest = options.AllowLocalCompatibilityTest && isLocalRequest && crmRequestUrl.Host == "localhost";
+            if (!isSecureConnection || crmRequestUrl.Scheme != Uri.UriSchemeHttps)
+            {
+                Uri localHttps;
+                if (localTest && TryHttps(options.LocalHttpsOrigin, out localHttps) && localHttps.Host == "localhost" &&
+                    localHttps.AbsolutePath == "/" && string.IsNullOrEmpty(localHttps.Query))
+                    return SFinanceAccessDecision.Open(new Uri(localHttps, crmRequestUrl.AbsolutePath.Equals("/sfinance/login", StringComparison.OrdinalIgnoreCase)
+                        ? "/sfinance/login" + login.Query : "/sfinance"));
+                return SFinanceAccessDecision.Blocked("Vui lòng truy cập CRM bằng kết nối HTTPS để mở SFinance.");
+            }
             if (options.AccessMode == "Vpn")
                 return SFinanceAccessDecision.Open(login);
-            if (options.AccessMode != "ReverseProxy" || !options.ProxyCompatibilityConfirmed)
+            if (options.AccessMode != "ReverseProxy" || (!options.ProxyCompatibilityConfirmed && !localTest))
                 return SFinanceAccessDecision.Blocked("Kênh truy cập SFinance đang chờ xác nhận.");
             Uri gateway;
             if (!TryHttps(options.GatewayOrigin, out gateway) || gateway.AbsolutePath != "/" ||
@@ -103,6 +127,8 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
                 string.Equals(gateway.Host, crmRequestUrl.Host, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(gateway.Host, login.Host, StringComparison.OrdinalIgnoreCase))
                 return SFinanceAccessDecision.Blocked("Kênh truy cập SFinance hiện chưa sẵn sàng.");
+            if (!options.ProxyCompatibilityConfirmed && !gateway.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
+                return SFinanceAccessDecision.Blocked("Kênh truy cập SFinance đang chờ kiểm tra tương thích.");
             // A different port on localhost is not cookie isolation: a separate hostname is required.
             // Concatenate an absolute authority so a path beginning with // cannot change the configured host.
             return SFinanceAccessDecision.Open(new Uri(gateway.GetLeftPart(UriPartial.Authority) + login.PathAndQuery, UriKind.Absolute));
@@ -112,6 +138,12 @@ namespace VS_LOAN.Core.Web.Modules.SFinance
         {
             return Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.Scheme == Uri.UriSchemeHttps &&
                 string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Fragment);
+        }
+
+        public static bool IsValidPartnerReturnUrl(string value)
+        {
+            return !string.IsNullOrEmpty(value) && value.Length <= 2048 && value[0] == '/' &&
+                !value.StartsWith("//", StringComparison.Ordinal) && value.IndexOf('\\') < 0 && !value.Any(char.IsControl);
         }
     }
 }
