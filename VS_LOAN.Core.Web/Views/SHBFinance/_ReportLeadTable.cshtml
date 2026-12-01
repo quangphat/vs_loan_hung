@@ -1,0 +1,7 @@
+@model VS_LOAN.Core.Entity.Model.ShbFinanceReportModel
+<div class="table-responsive"><table class="table shb-table"><thead><tr><th>Mã lead</th><th>Khách hàng</th><th>Điện thoại</th><th>Phụ trách</th><th>Sản phẩm</th><th>Tiền đề xuất (VNĐ)</th><th>Dải điểm CIC</th><th>Trạng thái</th><th>Ngày tạo</th></tr></thead><tbody>
+@foreach (var item in Model.Leads) {
+    <tr><td><a href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })">@item.LeadCode</a></td><td>@item.FullName</td><td>@item.PhoneNumber</td><td>@item.OwnerUserName</td><td>@item.ProductCode</td><td class="admin-amount">@item.LoanAmtPropose.ToString("N0")</td><td>@item.ScoreRange</td><td><span class="shb-lead-status shb-status-@((item.Status ?? "").ToLowerInvariant())">@item.Status</span></td><td>@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td></tr>
+}
+@if (Model.Leads.Count == 0) { <tr><td colspan="9" class="shb-empty text-center">Chưa có lead phù hợp.</td></tr> }
+</tbody></table></div>

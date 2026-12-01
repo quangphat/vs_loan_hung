@@ -1,0 +1,30 @@
+@using VS_LOAN.Core.Entity.Model
+@model ShbFinanceReportModel
+@{
+    ViewBag.Title = "Báo cáo SHB Finance"; Layout = "~/Views/Shared/_Layout.cshtml";
+    var products = ViewBag.Products as System.Collections.Generic.List<ShbFinanceMasterData> ?? new System.Collections.Generic.List<ShbFinanceMasterData>();
+    Func<int, object> routes = p => new { FromDate = Model.Filter.FromDate.HasValue ? Model.Filter.FromDate.Value.ToString("yyyy-MM-dd") : "", ToDate = Model.Filter.ToDate.HasValue ? Model.Filter.ToDate.Value.ToString("yyyy-MM-dd") : "", Model.Filter.FreeText, Model.Filter.Status, Model.Filter.OwnerUserId, Model.Filter.ProductCode, Page = p };
+    var statuses = new[] { "DRAFT", "UPLOADED", "SALE_INIT", "TELESALE_PROCESING", "COURIER_PROCESING", "APPROVING", "APPROVED", "DISBURSMENT", "SUCCESS", "ERROR", "REJECT", "CANCEL", "DUPLICATE" };
+}
+<script>SetActiveMenu('14_8', 2);</script>
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><span class="admin-eyebrow">SHB FINANCE / PHÂN TÍCH</span><h1 class="shb-title">Báo cáo hoạt động</h1><p class="shb-subtitle">Thống kê theo ngày tạo lead. Excel gồm toàn bộ dữ liệu phù hợp bộ lọc và quyền truy cập.</p></div><a class="btn btn-primary" href="@Url.Action("ExportReport", routes(1))"><i class="fa fa-download"></i> Xuất Excel</a></div>
+    @Html.ValidationSummary(false, "Bộ lọc không hợp lệ:", new { @class = "alert alert-danger" })
+    <section class="shb-card"><div class="shb-card-body"><form method="get" action="@Url.Action("Reports")" class="shb-filter-bar">
+        <div class="form-group"><label for="FromDate">Từ ngày</label><input class="form-control" id="FromDate" name="FromDate" type="date" value="@(Model.Filter.FromDate.HasValue ? Model.Filter.FromDate.Value.ToString("yyyy-MM-dd") : "")" /></div>
+        <div class="form-group"><label for="ToDate">Đến ngày</label><input class="form-control" id="ToDate" name="ToDate" type="date" value="@(Model.Filter.ToDate.HasValue ? Model.Filter.ToDate.Value.ToString("yyyy-MM-dd") : "")" /></div>
+        <div class="form-group"><label for="Status">Trạng thái</label><select id="Status" name="Status" class="form-control"><option value="">Tất cả</option>@foreach (var status in statuses) { <option value="@status" selected="@(Model.Filter.Status == status ? "selected" : null)">@status</option> }</select></div>
+        <div class="form-group"><label for="OwnerUserId">Nhân viên phụ trách</label><select id="OwnerUserId" name="OwnerUserId" class="form-control"><option value="">Tất cả</option>@foreach (var owner in Model.Owners) { <option value="@owner.Id" selected="@(Model.Filter.OwnerUserId == owner.Id ? "selected" : null)">@owner.Name</option> }</select></div>
+        <div class="form-group"><label for="ProductCode">Sản phẩm</label><select id="ProductCode" name="ProductCode" class="form-control"><option value="">Tất cả</option>@foreach (var product in products) { <option value="@product.ItemCode" selected="@(Model.Filter.ProductCode == product.ItemCode ? "selected" : null)">@product.ItemName</option> }</select></div>
+        <div class="form-group"><label for="FreeText">Tìm kiếm</label><input id="FreeText" name="FreeText" class="form-control" value="@Model.Filter.FreeText" maxlength="250" placeholder="Mã lead, khách hàng, điện thoại..." /></div>
+        <button type="submit" class="btn btn-primary">Áp dụng</button><a class="btn btn-default" href="@Url.Action("Reports")">Đặt lại</a>
+    </form></div></section>
+    @Html.Partial("_OverviewStats", Model)
+    @Html.Partial("_ReportBreakdowns", Model)
+    <div class="row"><div class="col-md-6"><section class="shb-card"><h2 class="shb-card-heading">Theo sản phẩm</h2><div class="table-responsive"><table class="table shb-table"><thead><tr><th>Sản phẩm</th><th>Số lead</th><th>Tiền đề xuất (VNĐ)</th></tr></thead><tbody>@foreach (var group in Model.ProductGroups) { <tr><td>@group.Name</td><td>@group.Count</td><td class="admin-amount">@group.ProposedAmount.ToString("N0")</td></tr> }@if (Model.ProductGroups.Count == 0) { <tr><td colspan="3" class="shb-empty text-center">Chưa có dữ liệu.</td></tr> }</tbody></table></div></section></div>
+    <div class="col-md-6"><section class="shb-card"><h2 class="shb-card-heading">Theo ngày tạo lead <small>30 ngày có dữ liệu gần nhất</small></h2><div class="table-responsive"><table class="table shb-table"><thead><tr><th>Ngày</th><th>Số lead</th><th>Tiền đề xuất (VNĐ)</th></tr></thead><tbody>@foreach (var group in System.Linq.Enumerable.Take(Model.DailyGroups, 30)) { <tr><td>@group.Name</td><td>@group.Count</td><td class="admin-amount">@group.ProposedAmount.ToString("N0")</td></tr> }@if (Model.DailyGroups.Count == 0) { <tr><td colspan="3" class="shb-empty text-center">Chưa có dữ liệu.</td></tr> }</tbody></table></div></section></div></div>
+    <section class="shb-card"><h2 class="shb-card-heading">Chi tiết lead <span class="shb-heading-count">@Model.Summary.Total hồ sơ</span></h2>@Html.Partial("_ReportLeadTable", Model)
+        <div class="admin-pagination"><span>Trang @Model.Filter.Page / @Model.TotalPages · 10 dòng mỗi trang</span><div>@if (Model.Filter.Page > 1) { <a class="btn btn-default" href="@Url.Action("Reports", routes(Model.Filter.Page - 1))">Trước</a> } @if (Model.Filter.Page < Model.TotalPages) { <a class="btn btn-default" href="@Url.Action("Reports", routes(Model.Filter.Page + 1))">Sau</a> }</div></div>
+    </section>
+</div></div>
+<script>$('#FromDate').on('change', function () { $('#ToDate').attr('min', this.value); }).trigger('change');</script>

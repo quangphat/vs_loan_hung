@@ -10,6 +10,8 @@ namespace VS_LOAN.Core.Web.Infrastructures
     public static class ControllerRoles
     {
         public static Dictionary<string, ActionInfo> Roles = new Dictionary<string, ActionInfo> {
+             { "home_branding", new ActionInfo{ _formindex = "0_4", _href = "Home/Branding", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
+             { "shb_reports", new ActionInfo{ _formindex = "14_8", _href = "SHBFinance/Reports", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
              { "home_about", new ActionInfo{ _formindex = IndexMenu.M_0_1, _href = "Home/Index", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
              { "home_guide", new ActionInfo{ _formindex = IndexMenu.M_0_2, _href = "Home/HuongDanSuDung", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },
              { "home_version", new ActionInfo{ _formindex = IndexMenu.M_0_3, _href = "Home/PhienBan", _mangChucNang = new int[] { (int)QuyenIndex.Public } } },

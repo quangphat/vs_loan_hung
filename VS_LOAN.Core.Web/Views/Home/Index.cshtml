@@ -1,101 +1,44 @@
-﻿@using VS_LOAN.Core.Web.Resources;
-@using VS_LOAN.Core.Web.Helpers;
-@{ var appBranding = AppBranding.Load(); }
-
+﻿@using System.Globalization
+@using System.Linq
+@model VS_LOAN.Core.Entity.Model.ShbFinanceDashboardModel
 @{
-
-    ViewBag.Title = Global.Home_Index_Title;
-    if(GlobalData.User.OrgId !=2)
-    {
-        Layout = "~/Views/Shared/_Layout.cshtml";
-    }
-    else
-    {
-        Layout = "~/Views/Shared/_Layout.cshtml";
-    }
-
+    ViewBag.Title = "Tổng quan SHB Finance"; Layout = "~/Views/Shared/_Layout.cshtml";
+    var today = DateTime.UtcNow.AddHours(7).Date;
+    var days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).ToList();
+    var dailyMax = Math.Max(1, Model.Overview.DailyGroups.Where(x => string.CompareOrdinal(x.Name, today.AddDays(-6).ToString("yyyy-MM-dd")) >= 0).Select(x => x.Count).DefaultIfEmpty(1).Max());
 }
-<script type="text/javascript">
-    SetActiveMenu('@ViewBag.formindex', 2);
-</script>
-<div class="main-content-inner">
-    @*<div class="breadcrumbs" id="breadcrumbs">
-        <ul class="breadcrumb">
-            <li>
-                
-                <a href="#">@Global.Home_Index_A01</a>
-            </li>
-        </ul>
-    </div>*@
-    <div class="page-content" id="panel_body">
-        <div class="row">
-            <div class="col-xs-12">
-                <!-- PAGE CONTENT BEGINS -->
-                @*<div class="alert alert-block alert-success">
-                    <button type="button" class="close" data-dismiss="alert">
-                        <i class="ace-icon fa fa-times"></i>
-                    </button>
-
-                    <i class="ace-icon fa fa-check green"></i>
-                    @Global.Home_Index_AlertSuccess
-                </div>*@
-                <!-- /.row -->
-                @*<div class="row">
-                    <div class="col-xs-12">
-                        <div class="wrapper">
-                           
-                        </div>
-                    </div>
-                </div>*@
-                <!-- /.row -->
-                <div class="space"></div>
-                <div class="row">
-
-                    @if (GlobalData.User.OrgId != 2)
-                    {
-						<div class="col-xs-12">
-                            <div class="wrapper">
-                                <img class="img-responsive center-block" src="~/Content/images/banner.png">
-                                <p>
-                                    <span style="color: #008446;"><strong>Địa chỉ liên hệ</strong></span><br>
-                                    <strong>@appBranding.CompanyName<br></strong>
-                                    Địa chỉ trụ sở: @appBranding.CompanyAddress<br />
-                                    Số điện thoại: @appBranding.CompanyPhone (Từ 7:00-19:00, thứ 2 đến Chủ Nhật và các ngày lễ)<br />
-                                    Website: <a target="_blank" href="@appBranding.CompanyWebsite">@appBranding.CompanyWebsite</a>
-                                </p>
-                            </div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="col-xs-12">
-                            <div class="wrapper">
-                                <img class="img-responsive center-block" src="~/Content/images/banner.png">
-                                <p>
-                                    <span style="color: #008446;"><strong>Địa chỉ liên hệ</strong></span><br>
-                                    <strong>
-                                        Công ty Cổ Phần Thu Hồi Nợ Vietstar<br>
-                                    </strong>
-                                    Địa chỉ trụ sở: Số 126 Nguyễn Minh Hoàng P.12, Q. Tân Bình, TP.HCM<br />
-                                    Số điện thoại: 0901 252 252 (Từ 7:00-19:00, thứ 2 đến Chủ Nhật và các ngày lễ)<br />
-                                    Website: <a target="_blank" href="https://vietstargroup.vn">https://vietstargroup.vn</a>
-                                </p>
-                            </div>
-                        </div>
-                    }
-
-                    <!-- /.col -->
-
-                    <div class="vspace-6-sm"></div>
-
-                    <div class="col-sm-6">
-
-                    </div>
-                    <!-- /.col -->
-                </div>
-                <!-- PAGE CONTENT ENDS -->
-            </div>
-            <!-- /.col -->
-        </div>
-    </div>
-</div>
+<script>SetActiveMenu('@ViewBag.formindex', 2);</script>
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><span class="admin-eyebrow">KHÔNG GIAN LÀM VIỆC</span><h1 class="shb-title">Tổng quan SHB Finance</h1><p class="shb-subtitle">Theo dõi tiến độ lead, nhật ký và ghi chú mới nhất trong phạm vi bạn quản lý.</p></div><div><a class="btn btn-default" href="@Url.Action("Reports", "SHBFinance")"><i class="fa fa-bar-chart"></i> Báo cáo</a> <a class="btn btn-primary" href="@Url.Action("CreateLead", "SHBFinance")"><i class="fa fa-plus"></i> Tạo lead</a></div></div>
+    @Html.Partial("~/Views/SHBFinance/_OverviewStats.cshtml", Model.Overview)
+    <div class="row"><div class="col-md-5"><section class="shb-card"><h2 class="shb-card-heading">Lead mới trong 7 ngày</h2><div class="shb-card-body">
+        @foreach (var day in days) {
+            var group = Model.Overview.DailyGroups.FirstOrDefault(x => x.Name == day.ToString("yyyy-MM-dd")); var count = group == null ? 0 : group.Count;
+            <div class="admin-bar-row"><span>@day.ToString("dd/MM")</span><div class="admin-bar"><span style="width:@((count * 100m / dailyMax).ToString("0.##", CultureInfo.InvariantCulture))%"></span></div><strong>@count</strong></div>
+        }
+    </div></section></div><div class="col-md-7"><section class="shb-card"><h2 class="shb-card-heading">Phân bố trạng thái lead</h2><div class="shb-card-body">
+        @foreach (var group in Model.Overview.StatusGroups) { <div class="admin-bar-row"><span>@group.Name</span><div class="admin-bar"><span style="width:@((Model.Overview.Summary.Total == 0 ? 0 : group.Count * 100m / Model.Overview.Summary.Total).ToString("0.##", CultureInfo.InvariantCulture))%"></span></div><strong>@group.Count</strong></div> }
+        @if (Model.Overview.StatusGroups.Count == 0) { <p class="shb-empty">Chưa có dữ liệu lead.</p> }
+    </div></section></div></div>
+    <section class="shb-card" id="recentLeads"><h2 class="shb-card-heading">Lead mới nhất <a class="shb-heading-count" href="@Url.Action("Leads", "SHBFinance")">Mở danh sách lead <i class="fa fa-arrow-right"></i></a></h2>
+        @Html.Partial("~/Views/SHBFinance/_ReportLeadTable.cshtml", Model.Overview)
+        <div class="admin-pagination"><span>@Model.Overview.Summary.Total lead · Trang @Model.Overview.Filter.Page / @Model.Overview.TotalPages</span><div>
+            @if (Model.Overview.Filter.Page > 1) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page - 1, logPage = Model.LogPage, notePage = Model.NotePage }) + "#recentLeads")">Trước</a> }
+            @if (Model.Overview.Filter.Page < Model.Overview.TotalPages) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page + 1, logPage = Model.LogPage, notePage = Model.NotePage }) + "#recentLeads")">Sau</a> }
+        </div></div>
+    </section>
+    <div class="row"><div class="col-md-6"><section class="shb-card" id="recentLogs"><h2 class="shb-card-heading">Nhật ký API gần nhất <a class="shb-heading-count" href="@Url.Action("ApiLogs", "SHBFinance")">Xem nhật ký</a></h2><div class="table-responsive"><table class="table shb-table"><thead><tr><th>Thời gian</th><th>Thao tác / Lead</th><th>Kết quả</th></tr></thead><tbody>
+        @foreach (var log in Model.Logs) { <tr><td>@log.StartedAt.ToString("dd/MM/yyyy HH:mm:ss")</td><td><strong>@log.Operation</strong><div>@if (log.LeadId.HasValue) { <a href="@Url.Action("LeadDetail", "SHBFinance", new { id = log.LeadId })">@log.LeadCode</a> }</div><small>@log.DurationMs ms</small></td><td><span class="@(log.IsSuccess ? "shb-log-success" : "shb-log-failed")">@(log.IsSuccess ? "Thành công" : "Thất bại")</span><div>HTTP @log.ResponseStatusCode</div></td></tr> }
+        @if (Model.Logs.Count == 0) { <tr><td colspan="3" class="shb-empty text-center">Chưa có nhật ký.</td></tr> }
+    </tbody></table></div><div class="admin-pagination"><span>@Model.LogTotal bản ghi · @Model.LogPage / @Model.LogPages</span><div>
+        @if (Model.LogPage > 1) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page, logPage = Model.LogPage - 1, notePage = Model.NotePage }) + "#recentLogs")">Trước</a> }
+        @if (Model.LogPage < Model.LogPages) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page, logPage = Model.LogPage + 1, notePage = Model.NotePage }) + "#recentLogs")">Sau</a> }
+    </div></div></section></div>
+    <div class="col-md-6"><section class="shb-card" id="recentNotes"><h2 class="shb-card-heading">Ghi chú và cập nhật lead <span class="shb-heading-count">Mới nhất trước</span></h2><div class="shb-card-body"><ul class="admin-activity">
+        @foreach (var note in Model.Notes) { <li><a href="@Url.Action("LeadDetail", "SHBFinance", new { id = note.LeadId })"><strong>@note.LeadCode</strong> · @note.FullName</a><p class="admin-note">@note.Note</p><span class="shb-status">@note.Status</span><small>@note.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss") · @(string.IsNullOrEmpty(note.CreatedByName) ? "Hệ thống / Đối tác" : note.CreatedByName)</small></li> }
+        @if (Model.Notes.Count == 0) { <li class="shb-empty text-center">Chưa có ghi chú.</li> }
+    </ul></div><div class="admin-pagination"><span>@Model.NoteTotal ghi chú · @Model.NotePage / @Model.NotePages</span><div>
+        @if (Model.NotePage > 1) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page, logPage = Model.LogPage, notePage = Model.NotePage - 1 }) + "#recentNotes")">Trước</a> }
+        @if (Model.NotePage < Model.NotePages) { <a class="btn btn-default" href="@(Url.Action("Index", new { leadPage = Model.Overview.Filter.Page, logPage = Model.LogPage, notePage = Model.NotePage + 1 }) + "#recentNotes")">Sau</a> }
+    </div></div></section></div></div>
+</div></div>

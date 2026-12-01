@@ -25,6 +25,108 @@ namespace VS_LOAN.Core.Repository
         {
         }
 
+        public async Task<string> GetOwnerScopeAsync(int userId, bool isAdmin, bool isTeamLead)
+        {
+            if (isAdmin) return string.Empty;
+            var ids = new HashSet<int> { userId };
+            if (isTeamLead)
+            {
+                var groups = new GroupRepository().LayDSCuaNhanVien(userId) ?? new List<VS_LOAN.Core.Entity.NhomDropDownModel>();
+                var employees = new EmployeeRepository();
+                foreach (var group in groups)
+                {
+                    var members = await employees.LayDSThanhVienNhomCaConAsync(group.ID, userId);
+                    if (members != null) foreach (var member in members) if (member != null) ids.Add(member.Id);
+                }
+            }
+            return string.Join(",", ids.OrderBy(x => x));
+        }
+
+        private const string LeadScope = @"(@IncludeAll=1 OR CHARINDEX(N','+CONVERT(NVARCHAR(20),l.OwnerUserId)+N',',N','+ISNULL(@OwnerIds,N'')+N',')>0)";
+        private const string CompletedStatuses = "N'APPROVED',N'DISBURSMENT',N'SUCCESS'";
+
+        public async Task<ShbFinanceReportModel> GetReportAsync(bool includeAll, string ownerIds, ShbFinanceReportFilter filter, bool export = false)
+        {
+            var model = new ShbFinanceReportModel { Filter = filter };
+            var p = new DynamicParameters(new { IncludeAll=includeAll, OwnerIds=ownerIds, filter.FromDate, filter.ToDate,
+                filter.FreeText, filter.Status, filter.OwnerUserId, filter.ProductCode });
+            p.Add("Page", filter.Page);
+            // One scoped snapshot supplies totals, every breakdown and the exported detail rows.
+            var sql = @"SELECT l.*,p.Name ProvinceName,d.Name DistrictName INTO #ReportLeads
+                FROM dbo.SHBFinanceLead l
+                LEFT JOIN dbo.SHBFinanceLocation p ON p.LocationType=1 AND p.Code=l.Province
+                LEFT JOIN dbo.SHBFinanceLocation d ON d.LocationType=2 AND d.Code=l.District AND d.ParentCode=l.Province
+                WHERE " + LeadScope + @"
+                AND (@FromDate IS NULL OR l.CreatedAt>=@FromDate)
+                AND (@ToDate IS NULL OR l.CreatedAt<DATEADD(day,1,@ToDate))
+                AND (NULLIF(@Status,N'') IS NULL OR l.Status=@Status)
+                AND (@OwnerUserId IS NULL OR l.OwnerUserId=@OwnerUserId)
+                AND (NULLIF(@ProductCode,N'') IS NULL OR l.ProductCode=@ProductCode)
+                AND (NULLIF(@FreeText,N'') IS NULL OR l.LeadCode LIKE N'%'+@FreeText+N'%'
+                  OR l.FullName LIKE N'%'+@FreeText+N'%' OR l.PhoneNumber LIKE N'%'+@FreeText+N'%'
+                  OR l.NationalId LIKE N'%'+@FreeText+N'%');
+                SELECT COUNT(*) Total,
+                    ISNULL(SUM(CASE WHEN Status=N'DRAFT' THEN 1 ELSE 0 END),0) Draft,
+                    ISNULL(SUM(CASE WHEN Status IN (N'UPLOADED',N'TELESALE_PROCESING',N'COURIER_PROCESING',N'APPROVING',N'SALE_INIT') THEN 1 ELSE 0 END),0) Processing,
+                    ISNULL(SUM(CASE WHEN Status IN (" + CompletedStatuses + @") THEN 1 ELSE 0 END),0) Completed,
+                    ISNULL(SUM(CASE WHEN Status IN (N'ERROR',N'REJECT',N'CANCEL',N'DUPLICATE') THEN 1 ELSE 0 END),0) Failed,
+                    ISNULL(SUM(LoanAmtPropose),0) ProposedAmount FROM #ReportLeads;
+                SELECT Status Name,COUNT(*) Count,SUM(LoanAmtPropose) ProposedAmount FROM #ReportLeads GROUP BY Status ORDER BY Count DESC,Name;
+                SELECT COALESCE(NULLIF(OwnerUserName,N''),CONVERT(NVARCHAR(20),OwnerUserId)) Name,COUNT(*) Count,
+                    SUM(CASE WHEN Status IN (" + CompletedStatuses + @") THEN 1 ELSE 0 END) Completed,
+                    SUM(LoanAmtPropose) ProposedAmount FROM #ReportLeads GROUP BY OwnerUserId,OwnerUserName ORDER BY Count DESC,Name;
+                SELECT CONVERT(char(10),CreatedAt,23) Name,COUNT(*) Count,SUM(LoanAmtPropose) ProposedAmount
+                    FROM #ReportLeads GROUP BY CONVERT(char(10),CreatedAt,23) ORDER BY Name DESC;
+                SELECT ProductCode Name,COUNT(*) Count,SUM(LoanAmtPropose) ProposedAmount FROM #ReportLeads GROUP BY ProductCode ORDER BY Count DESC,Name;
+                SELECT l.OwnerUserId Id,MAX(l.OwnerUserName) Name FROM dbo.SHBFinanceLead l WHERE " + LeadScope + @" GROUP BY l.OwnerUserId ORDER BY Name;";
+            sql += @"DECLARE @Pages INT = ((SELECT COUNT(*) FROM #ReportLeads)+9)/10;
+                SET @Page=CASE WHEN @Page<1 OR @Pages=0 THEN 1 WHEN @Page>@Pages THEN @Pages ELSE @Page END;
+                SELECT @Page;
+                SELECT * FROM #ReportLeads ORDER BY CreatedAt DESC,Id DESC" + (export ? ";" : " OFFSET ((@Page-1)*10) ROWS FETCH NEXT 10 ROWS ONLY;") + " DROP TABLE #ReportLeads;";
+            using (var con = GetConnection())
+            using (var grid = await con.QueryMultipleAsync(sql, p))
+            {
+                model.Summary = await grid.ReadFirstAsync<ShbFinanceSummary>();
+                model.StatusGroups = (await grid.ReadAsync<ShbFinanceReportGroup>()).ToList();
+                model.SaleGroups = (await grid.ReadAsync<ShbFinanceReportGroup>()).ToList();
+                model.DailyGroups = (await grid.ReadAsync<ShbFinanceReportGroup>()).ToList();
+                model.ProductGroups = (await grid.ReadAsync<ShbFinanceReportGroup>()).ToList();
+                model.Owners = (await grid.ReadAsync<VS_LOAN.Core.Entity.OptionSimple>()).ToList();
+                filter.Page = await grid.ReadFirstAsync<int>();
+                model.Leads = (await grid.ReadAsync<ShbFinanceLeadRecord>()).ToList();
+            }
+            return model;
+        }
+
+        public async Task<ShbFinanceDashboardModel> GetDashboardAsync(bool includeAll, string ownerIds, int leadPage, int logPage, int notePage)
+        {
+            var model = new ShbFinanceDashboardModel { Overview = await GetReportAsync(includeAll, ownerIds, new ShbFinanceReportFilter { Page = leadPage }) };
+            var p = new DynamicParameters(new { IncludeAll=includeAll, OwnerIds=ownerIds });
+            var logScope = @" FROM dbo.SHBFinanceApiLog a LEFT JOIN dbo.SHBFinanceLead l ON l.Id=a.LeadId WHERE " + LeadScope;
+            var noteScope = @" FROM dbo.SHBFinanceLeadStatusHistory h INNER JOIN dbo.SHBFinanceLead l ON l.Id=h.LeadId WHERE " + LeadScope + " AND NULLIF(h.Note,N'') IS NOT NULL";
+            using (var con = GetConnection())
+            {
+                model.LogTotal = await con.ExecuteScalarAsync<int>("SELECT COUNT(*)" + logScope,p);
+                model.NoteTotal = await con.ExecuteScalarAsync<int>("SELECT COUNT(*)" + noteScope,p);
+                model.LogPage = Math.Max(1,Math.Min(logPage,model.LogPages));
+                model.NotePage = Math.Max(1,Math.Min(notePage,model.NotePages));
+                p.Add("LogOffset",(model.LogPage-1)*10); p.Add("NoteOffset",(model.NotePage-1)*10);
+                model.Logs = (await con.QueryAsync<ShbFinanceApiLogRecord>(@"SELECT a.Id,a.LeadId,l.LeadCode,a.Operation,a.IsSuccess,a.ResponseStatusCode,a.StartedAt,a.DurationMs" + logScope + " ORDER BY a.StartedAt DESC,a.Id DESC OFFSET @LogOffset ROWS FETCH NEXT 10 ROWS ONLY",p)).ToList();
+                model.Notes = (await con.QueryAsync<ShbFinanceActivity>(@"SELECT h.Id,h.LeadId,h.Status,h.Note,h.CreatedAt,l.LeadCode,l.FullName,COALESCE(h.CreatedByName,n.Ho_Ten) CreatedByName" + noteScope.Replace(" WHERE "," LEFT JOIN dbo.NHAN_VIEN n ON n.ID=h.CreatedBy WHERE ") + " ORDER BY h.CreatedAt DESC,h.Id DESC OFFSET @NoteOffset ROWS FETCH NEXT 10 ROWS ONLY",p)).ToList();
+            }
+            return model;
+        }
+
+        public async Task<bool> AddLeadNoteAsync(int leadId, string note, int actorId, string actorName, bool includeAll, string ownerIds)
+        {
+            using (var con = GetConnection())
+            {
+                return await con.ExecuteAsync(@"INSERT dbo.SHBFinanceLeadStatusHistory(LeadId,Status,Note,CreatedBy,CreatedByName)
+                    SELECT l.Id,l.Status,@Note,@ActorId,@ActorName FROM dbo.SHBFinanceLead l WHERE l.Id=@LeadId AND " + LeadScope,
+                    new { LeadId=leadId, Note=note, ActorId=actorId, ActorName=actorName, IncludeAll=includeAll, OwnerIds=ownerIds }) > 0;
+            }
+        }
+
         public static void EnsureDatabase()
         {
             lock (SchemaLock)
@@ -140,6 +242,34 @@ namespace VS_LOAN.Core.Repository
                     OwnerIds = ownerIds ?? string.Empty
                 }, commandType: CommandType.StoredProcedure);
             }
+        }
+
+        public async Task<int> CloneLeadAsync(int id, bool includeAll, string ownerIds, int actorId, string actorName)
+        {
+            using (var con = GetConnection())
+                return await con.ExecuteScalarAsync<int>("sp_SHBFinance_Lead_Clone", new
+                {
+                    Id = id, IncludeAll = includeAll, OwnerIds = ownerIds ?? string.Empty,
+                    ActorId = actorId, ActorName = actorName
+                }, commandType: CommandType.StoredProcedure);
+        }
+
+        public async Task<bool> DeleteDraftLeadAsync(int id, bool includeAll, string ownerIds)
+        {
+            using (var con = GetConnection())
+                return await con.ExecuteScalarAsync<bool>("sp_SHBFinance_Lead_DeleteDraft", new
+                {
+                    Id = id, IncludeAll = includeAll, OwnerIds = ownerIds ?? string.Empty
+                }, commandType: CommandType.StoredProcedure);
+        }
+
+        public async Task<bool> BeginLeadSendAsync(ShbFinanceLeadRecord lead, int actorId)
+        {
+            using (var con = GetConnection())
+                return await con.ExecuteScalarAsync<bool>("sp_SHBFinance_Lead_BeginSend", new
+                {
+                    lead.Id, lead.SaleMobile, lead.SaleUser, lead.SaleCode, lead.SaleName, ActorId = actorId
+                }, commandType: CommandType.StoredProcedure);
         }
 
         public async Task UpdateLeadAsync(ShbFinanceLeadRecord lead, int actorId)

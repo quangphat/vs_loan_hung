@@ -261,8 +261,93 @@ BEGIN
                   ELSE RIGHT(N'000000' + CONVERT(NVARCHAR(20), @Id), 6) END
      WHERE Id = @Id;
     INSERT dbo.SHBFinanceLeadStatusHistory(LeadId, [Status], Note, CreatedBy, CreatedByName)
-        VALUES (@Id, N'DRAFT', N'Khởi tạo lead', @CreatedBy, @OwnerUserName);
+        VALUES (@Id, N'DRAFT', COALESCE(NULLIF(@SaleNote,N''), N'Khởi tạo lead'), @CreatedBy, @OwnerUserName);
     SELECT @Id;
+END;
+GO
+
+/* Clone business data and its original creator; partner responses belong only to the original lead. */
+CREATE OR ALTER PROCEDURE dbo.sp_SHBFinance_Lead_Clone
+    @Id INT, @IncludeAll BIT, @OwnerIds NVARCHAR(MAX), @ActorId INT, @ActorName NVARCHAR(250)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        INSERT dbo.SHBFinanceLead
+        (TsLeadId,OwnerUserId,OwnerUserName,OwnerTeamName,FlowName,Source,FullName,NationalId,IssueDate,IssuePlace,
+         Sex,DateOfBirth,PhoneNumber,LoanAmtPropose,LoanTerm,SaleMobile,SaleUser,SaleCode,SaleName,TeamLeadSale,
+         SaleNote,Address,Province,District,ScoreRange,ProductCode,TelcoCode,IncomeLevel,MetadataJson,[Timestamp],CreatedBy)
+        SELECT TsLeadId,OwnerUserId,OwnerUserName,OwnerTeamName,FlowName,Source,FullName,NationalId,IssueDate,IssuePlace,
+               Sex,DateOfBirth,PhoneNumber,LoanAmtPropose,LoanTerm,SaleMobile,SaleUser,SaleCode,SaleName,TeamLeadSale,
+               SaleNote,Address,Province,District,ScoreRange,ProductCode,TelcoCode,IncomeLevel,MetadataJson,[Timestamp],CreatedBy
+        FROM dbo.SHBFinanceLead WITH (HOLDLOCK)
+        WHERE Id=@Id AND (@IncludeAll=1 OR CHARINDEX(N','+CONVERT(NVARCHAR(20),OwnerUserId)+N',',N','+ISNULL(@OwnerIds,N'')+N',')>0);
+        IF @@ROWCOUNT=0 BEGIN COMMIT; SELECT 0; RETURN; END;
+        DECLARE @CloneId INT=CONVERT(INT,SCOPE_IDENTITY());
+        UPDATE dbo.SHBFinanceLead SET LeadCode=N'SMB-'+CONVERT(CHAR(8),SYSDATETIME(),112)+N'-'
+            +CASE WHEN @CloneId>=1000000 THEN CONVERT(NVARCHAR(20),@CloneId)
+                  ELSE RIGHT(N'000000'+CONVERT(NVARCHAR(20),@CloneId),6) END WHERE Id=@CloneId;
+        INSERT dbo.SHBFinanceLeadStatusHistory(LeadId,[Status],Note,CreatedBy,CreatedByName)
+            SELECT @CloneId,N'DRAFT',N'Nhân bản từ lead '+LeadCode,@ActorId,@ActorName FROM dbo.SHBFinanceLead WHERE Id=@Id;
+        COMMIT;
+        SELECT @CloneId;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_SHBFinance_Lead_DeleteDraft
+    @Id INT, @IncludeAll BIT, @OwnerIds NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.SHBFinanceLead WITH (UPDLOCK,HOLDLOCK)
+            WHERE Id=@Id AND [Status]=N'DRAFT' AND NULLIF(LTRIM(RTRIM(PartnerLeadId)),N'') IS NULL
+              AND (@IncludeAll=1 OR CHARINDEX(N','+CONVERT(NVARCHAR(20),OwnerUserId)+N',',N','+ISNULL(@OwnerIds,N'')+N',')>0))
+        BEGIN COMMIT; SELECT CONVERT(BIT,0); RETURN; END;
+        DELETE dbo.SHBFinanceLeadStatusHistory WHERE LeadId=@Id;
+        DELETE dbo.SHBFinanceLead WHERE Id=@Id;
+        COMMIT;
+        SELECT CONVERT(BIT,1);
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT>0 ROLLBACK;
+        THROW;
+    END CATCH;
+END;
+GO
+
+/* Claim before the HTTP call so a draft cannot be deleted or sent a second time concurrently. */
+CREATE OR ALTER PROCEDURE dbo.sp_SHBFinance_Lead_BeginSend
+    @Id INT, @SaleMobile NVARCHAR(30), @SaleUser NVARCHAR(150), @SaleCode NVARCHAR(100), @SaleName NVARCHAR(250),
+    @ActorId INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        UPDATE dbo.SHBFinanceLead SET SaleMobile=@SaleMobile,SaleUser=@SaleUser,SaleCode=@SaleCode,SaleName=@SaleName,
+            [Status]=N'SENDING',UpdatedAt=SYSDATETIME()
+        WHERE Id=@Id AND [Status] IN (N'DRAFT',N'ERROR',N'REJECT',N'DUPLICATE');
+        IF @@ROWCOUNT=0 BEGIN COMMIT; SELECT CONVERT(BIT,0); RETURN; END;
+        INSERT dbo.SHBFinanceLeadStatusHistory(LeadId,[Status],Note,CreatedBy)
+            VALUES (@Id,N'SENDING',N'Bắt đầu gửi lead sang SHB Finance',@ActorId);
+        COMMIT;
+        SELECT CONVERT(BIT,1);
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT>0 ROLLBACK;
+        THROW;
+    END CATCH;
 END;
 GO
 

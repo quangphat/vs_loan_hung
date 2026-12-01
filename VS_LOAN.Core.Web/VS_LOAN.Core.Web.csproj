@@ -50,6 +50,12 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Controllers\SFinanceController.cs" />
+    <Compile Include="Modules\SFinance\SFinanceAccess.cs" />
+    <Content Include="Views\SFinance\Index.cshtml" />
+    <Content Include="App_Data\SFinance\appsettings.json" />
+    <Content Include="App_Data\SFinance\appsettings.Development.json" />
+    <Content Include="App_Data\SFinance\appsettings.Production.json" />
     <Reference Include="AutoMapper, Version=7.0.1.0, Culture=neutral, PublicKeyToken=be96cd2c38ef1005, processorArchitecture=MSIL">
       <HintPath>..\packages\AutoMapper.7.0.1\lib\net45\AutoMapper.dll</HintPath>
     </Reference>
@@ -279,6 +285,7 @@
     <Compile Include="Helpers\HelpersParser.cs" />
     <Compile Include="Helpers\LanguageMang.cs" />
     <Compile Include="Helpers\Menu.cs" />
+    <Compile Include="Helpers\ShbFinanceReportExcel.cs" />
     <Compile Include="Helpers\FormatLinkPath.cs" />
     <Compile Include="Helpers\MenuWarning.cs" />
     <Compile Include="Infrastructures\ControllerRoles.cs" />
@@ -968,6 +975,10 @@
     <Content Include="App_Data\TemplateReport\Report-DSHS.xlsx" />
     <Content Include="..\sql\shb_finance_lead.sql">
       <Link>App_Data\shb_finance_lead.sql</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\sql\employee_management.sql">
+      <Link>App_Data\employee_management.sql</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="Properties\PublishProfiles\LOAN.pubxml" />
@@ -1763,6 +1774,12 @@
     <Content Include="Views\Employee\Index.cshtml" />
     <Content Include="Views\Employee\Edit.cshtml" />
     <Content Include="Views\Employee\AddNew.cshtml" />
+    <Content Include="Views\Employee\_EmployeeForm.cshtml" />
+    <Content Include="Views\SHBFinance\Reports.cshtml" />
+    <Content Include="Views\SHBFinance\_OverviewStats.cshtml" />
+    <Content Include="Views\SHBFinance\_ReportLeadTable.cshtml" />
+    <Content Include="Views\SHBFinance\_ReportBreakdowns.cshtml" />
+    <Content Include="Content\css\admin-modern.css" />
     <Content Include="Views\Courrier\AddNew.cshtml" />
     <Content Include="Views\Courrier\Index.cshtml" />
     <Content Include="Views\Courrier\Edit.cshtml" />

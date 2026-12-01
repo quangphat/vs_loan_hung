@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Web.Mvc;
 using VS_LOAN.Core.Entity;
+using VS_LOAN.Core.Entity.Employee;
 using VS_LOAN.Core.Entity.Model;
 using VS_LOAN.Core.Repository;
 using VS_LOAN.Core.Utility;
@@ -19,11 +20,63 @@ namespace VS_LOAN.Core.Web.Controllers
     public class SHBFinanceController : LoanController
     {
         private const string ShbPartnerSource = "TS_SMB";
-        private const string ShbPartnerSaleMobile = "0939356275";
-        private const string ShbPartnerSaleUser = "pfim0001";
-        private const string ShbPartnerSaleCode = "PFIMDG0001";
-        private const string ShbPartnerSaleName = "Võ Đặng Thị Quế Hương";
         private readonly ShbFinanceRepository _repository = new ShbFinanceRepository();
+
+        [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
+        public async Task<ActionResult> Reports(ShbFinanceReportFilter filter)
+        {
+            if (!CanUseModule()) return RedirectToAction("Index", "NoAuthorities");
+            filter = filter ?? new ShbFinanceReportFilter();
+            ViewBag.Products = await _repository.GetMasterDataAsync("PRODUCT");
+            if (!ValidateReportFilter(filter))
+            {
+                ViewBag.formindex = "14_8";
+                return View(new ShbFinanceReportModel { Filter = filter });
+            }
+            ViewBag.formindex = "14_8";
+            return View(await _repository.GetReportAsync(IsAdmin(), await GetOwnerScopeAsync(), filter));
+        }
+
+        [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
+        public async Task<ActionResult> ExportReport(ShbFinanceReportFilter filter)
+        {
+            if (!CanUseModule()) return new HttpStatusCodeResult(403);
+            filter = filter ?? new ShbFinanceReportFilter();
+            if (!ValidateReportFilter(filter)) return new HttpStatusCodeResult(400, "Invalid report filters");
+            var model = await _repository.GetReportAsync(IsAdmin(), await GetOwnerScopeAsync(), filter, true);
+            return File(ShbFinanceReportExcel.Create(model), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "SHBFinance-" + DateTime.UtcNow.AddHours(7).ToString("yyyyMMdd-HHmmss") + ".xlsx");
+        }
+
+        private bool ValidateReportFilter(ShbFinanceReportFilter filter)
+        {
+            if (filter.FromDate.HasValue) filter.FromDate = filter.FromDate.Value.Date;
+            if (filter.ToDate.HasValue) filter.ToDate = filter.ToDate.Value.Date;
+            if (filter.FromDate.HasValue && filter.ToDate.HasValue && filter.FromDate > filter.ToDate)
+                ModelState.AddModelError("FromDate", "Ngày bắt đầu không được sau ngày kết thúc.");
+            if (filter.ToDate.HasValue && filter.ToDate.Value.Year == 9999)
+                ModelState.AddModelError("ToDate", "Ngày kết thúc không hợp lệ.");
+            if ((filter.FreeText ?? "").Length > 250 || (filter.Status ?? "").Length > 50 || (filter.ProductCode ?? "").Length > 100)
+                ModelState.AddModelError("FreeText", "Bộ lọc vượt quá độ dài cho phép.");
+            return ModelState.IsValid;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
+        public async Task<ActionResult> AddNote(int id, string note)
+        {
+            if (!CanUseModule()) return new HttpStatusCodeResult(403);
+            if (string.IsNullOrWhiteSpace(note) || note.Trim().Length > 1000)
+            {
+                TempData["ShbFinanceMessage"] = "Ghi chú bắt buộc, tối đa 1.000 ký tự.";
+                return RedirectToAction("LeadDetail", new { id });
+            }
+            var saved = await _repository.AddLeadNoteAsync(id, note.Trim(), GlobalData.User.IDUser, GlobalData.User.FullName, IsAdmin(), await GetOwnerScopeAsync());
+            if (!saved) return new HttpStatusCodeResult(403);
+            TempData["ShbFinanceMessage"] = "Đã lưu ghi chú.";
+            return RedirectToAction("LeadDetail", new { id });
+        }
 
         [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
         public async Task<ActionResult> Leads(string freeText = null, string status = null)
@@ -44,7 +97,7 @@ namespace VS_LOAN.Core.Web.Controllers
                 IsTeamLead = isTeamLead,
                 Total = leads.Count,
                 DraftCount = leads.Count(x => IsStatus(x.Status, "DRAFT")),
-                ProcessingCount = leads.Count(x => IsStatus(x.Status, "UPLOADED", "TELESALE_PROCESING", "COURIER_PROCESING", "APPROVING", "SALE_INIT")),
+                ProcessingCount = leads.Count(x => IsStatus(x.Status, "SENDING", "UPLOADED", "TELESALE_PROCESING", "COURIER_PROCESING", "APPROVING", "SALE_INIT")),
                 CompletedCount = leads.Count(x => IsStatus(x.Status, "APPROVED", "DISBURSMENT", "SUCCESS")),
                 FailedCount = leads.Count(x => IsStatus(x.Status, "ERROR", "REJECT", "CANCEL", "DUPLICATE"))
             };
@@ -107,7 +160,7 @@ namespace VS_LOAN.Core.Web.Controllers
                 return RedirectToAction("Index", "NoAuthorities");
 
             var model = new ShbFinanceLeadFormModel();
-            SetOwnerDefaults(model.Lead);
+            await SetOwnerDefaultsAsync(model.Lead);
             await LoadFormOptionsAsync(model);
             ViewBag.formindex = IndexMenu.M_14_2;
             return View(model);
@@ -122,8 +175,9 @@ namespace VS_LOAN.Core.Web.Controllers
                 return RedirectToAction("Index", "NoAuthorities");
 
             model = model ?? new ShbFinanceLeadFormModel();
-            SetOwnerDefaults(model.Lead);
-            ValidateLead(model.Lead);
+            model.Lead = model.Lead ?? new ShbFinanceLeadRecord();
+            await SetOwnerDefaultsAsync(model.Lead);
+            await ValidateLeadAsync(model);
             if (!ModelState.IsValid)
             {
                 await LoadFormOptionsAsync(model);
@@ -150,6 +204,7 @@ namespace VS_LOAN.Core.Web.Controllers
                 return RedirectToAction("Index", "NoAuthorities");
 
             var isAdmin = IsAdmin();
+            ApplyPartnerSale(lead, await new EmployeeRepository().GetByIdAsync(lead.CreatedBy));
             var model = new ShbFinanceLeadDetailModel
             {
                 Lead = lead,
@@ -195,8 +250,12 @@ namespace VS_LOAN.Core.Web.Controllers
             input.SaleMobile = existing.SaleMobile;
             input.SaleCode = existing.SaleCode;
             input.TeamLeadSale = existing.TeamLeadSale;
+            input.TsLeadId = 122026;
+            input.Source = ShbPartnerSource;
+            input.MetadataJson = existing.MetadataJson;
+            ModelState.Remove("Lead.TsLeadId");
             input.MetadataJson = NormalizeMetadata(input.MetadataJson);
-            ValidateLead(input);
+            await ValidateLeadAsync(model);
             if (!ModelState.IsValid)
             {
                 model.Lead = input;
@@ -208,6 +267,31 @@ namespace VS_LOAN.Core.Web.Controllers
             await _repository.UpdateLeadAsync(input, GlobalData.User.IDUser);
             TempData["ShbFinanceMessage"] = "Đã cập nhật lead.";
             return RedirectToAction("LeadDetail", new { id = input.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
+        public async Task<JsonResult> CloneLead(int id)
+        {
+            if (!CanUseModule()) return ToJsonResponse(false, "Bạn không có quyền sử dụng module SHB Finance.");
+            var cloneId = await _repository.CloneLeadAsync(id, IsAdmin(), await GetOwnerScopeAsync(), GlobalData.User.IDUser, GlobalData.User.FullName);
+            if (cloneId == 0) return ToJsonResponse(false, "Lead không tồn tại hoặc bạn không có quyền nhân bản.");
+            return ToJsonResponse(true, "Đã nhân bản lead với mã mới, trạng thái DRAFT.", new
+            {
+                redirectUrl = Url.Action("LeadDetail", new { id = cloneId })
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
+        public async Task<JsonResult> DeleteDraftLead(int id)
+        {
+            if (!CanUseModule()) return ToJsonResponse(false, "Bạn không có quyền sử dụng module SHB Finance.");
+            var deleted = await _repository.DeleteDraftLeadAsync(id, IsAdmin(), await GetOwnerScopeAsync());
+            return ToJsonResponse(deleted, deleted ? "Đã xóa lead nháp." : "Chỉ được xóa lead DRAFT chưa gửi trong phạm vi của bạn.",
+                deleted ? new { redirectUrl = Url.Action("Leads") } : null);
         }
 
         [HttpPost]
@@ -266,6 +350,7 @@ namespace VS_LOAN.Core.Web.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
         public async Task<JsonResult> SendToPartner(int id, string environmentCode = "")
         {
@@ -276,9 +361,17 @@ namespace VS_LOAN.Core.Web.Controllers
             if (lead == null)
                 return ToJsonResponse(false, "Lead không tồn tại.");
 
+            var sendStarted = false;
             try
             {
+                var creator = await new EmployeeRepository().GetByIdAsync(lead.CreatedBy);
+                var partnerError = ValidatePartnerSale(creator);
+                if (partnerError != null) return ToJsonResponse(false, partnerError);
                 var settings = await GetApiSettingsAsync(environmentCode, true);
+                ApplyPartnerSale(lead, creator);
+                if (!await _repository.BeginLeadSendAsync(lead, GlobalData.User.IDUser))
+                    return ToJsonResponse(false, "Lead đang được gửi, đã gửi hoặc không còn tồn tại. Vui lòng tải lại danh sách.");
+                sendStarted = true;
                 using (var client = new ShbFinanceClient(settings.BaseUrl))
                 {
                     var token = await client.GetAccessTokenAsync(settings.ConsumerKey, settings.ConsumerSecret, 3600);
@@ -289,12 +382,12 @@ namespace VS_LOAN.Core.Web.Controllers
                     if (token == null || token.Data == null || string.IsNullOrWhiteSpace(token.Data.AccessToken))
                         return await SaveSendErrorAsync(id, "TOKEN", "Không lấy được access token SHB Finance.");
 
-                    var response = await client.SendQualityLeadAsync(ToApiRequest(lead), token.Data.AccessToken);
+                    var response = await client.SendQualityLeadAsync(ToApiRequest(lead, creator), token.Data.AccessToken);
                     await LogApiCallAsync(lead.Id, settings.EnvironmentCode, "SEND_LEAD", response, GlobalData.User.IDUser, GlobalData.User.FullName);
                     if (response != null && response.Code == HttpStatusCode.Unauthorized)
                     {
                         var refreshedToken = await GetFreshAccessTokenAsync(client, settings, lead.Id, GlobalData.User.IDUser, GlobalData.User.FullName);
-                        response = await client.SendQualityLeadAsync(ToApiRequest(lead), refreshedToken);
+                        response = await client.SendQualityLeadAsync(ToApiRequest(lead, creator), refreshedToken);
                         await LogApiCallAsync(lead.Id, settings.EnvironmentCode, "SEND_LEAD", response, GlobalData.User.IDUser, GlobalData.User.FullName);
                     }
                     var api = response == null ? null : response.Data;
@@ -316,7 +409,7 @@ namespace VS_LOAN.Core.Web.Controllers
             }
             catch (Exception ex)
             {
-                return SaveSendErrorAsync(id, "EXCEPTION", ex.Message).GetAwaiter().GetResult();
+                return sendStarted ? await SaveSendErrorAsync(id, "EXCEPTION", ex.Message) : ToJsonResponse(false, ex.Message);
             }
         }
 
@@ -486,24 +579,8 @@ namespace VS_LOAN.Core.Web.Controllers
 
         private async Task<string> GetOwnerScopeAsync()
         {
-            if (GlobalData.User == null || IsAdmin())
-                return string.Empty;
-            var ids = new HashSet<int> { GlobalData.User.IDUser };
-            if (IsTeamLead())
-            {
-                var groups = new GroupRepository().LayDSCuaNhanVien(GlobalData.User.IDUser) ?? new List<NhomDropDownModel>();
-                var employeeRepository = new EmployeeRepository();
-                foreach (var group in groups)
-                {
-                    var members = await employeeRepository.LayDSThanhVienNhomCaConAsync(group.ID, GlobalData.User.IDUser);
-                    if (members == null)
-                        continue;
-                    foreach (var member in members)
-                        if (member != null)
-                            ids.Add(member.Id);
-                }
-            }
-            return string.Join(",", ids.OrderBy(x => x));
+            if (GlobalData.User == null) return string.Empty;
+            return await _repository.GetOwnerScopeAsync(GlobalData.User.IDUser, IsAdmin(), IsTeamLead());
         }
 
         private async Task LoadFormOptionsAsync(ShbFinanceLeadFormModel model)
@@ -517,29 +594,39 @@ namespace VS_LOAN.Core.Web.Controllers
             model.IncomeOptions = await _repository.GetMasterDataAsync("INCOME_LEVEL");
         }
 
-        private void SetOwnerDefaults(ShbFinanceLeadRecord lead)
+        private async Task SetOwnerDefaultsAsync(ShbFinanceLeadRecord lead)
         {
             if (lead == null || GlobalData.User == null)
                 return;
             lead.OwnerUserId = GlobalData.User.IDUser;
             lead.OwnerUserName = GlobalData.User.FullName;
-            lead.SaleUser = GlobalData.User.UserName;
-            lead.SaleName = GlobalData.User.FullName;
-            lead.SaleMobile = GlobalData.User.Phone;
-            lead.SaleCode = GlobalData.User.Code;
+            ApplyPartnerSale(lead, await new EmployeeRepository().GetByIdAsync(GlobalData.User.IDUser));
             lead.TeamLeadSale = IsTeamLead() ? GlobalData.User.FullName : lead.TeamLeadSale;
             lead.Source = ShbPartnerSource;
+            lead.TsLeadId = 122026;
+            lead.TeamLeadSale = IsTeamLead() ? GlobalData.User.FullName : null;
+            lead.MetadataJson = null;
+            ModelState.Remove("Lead.TsLeadId");
             if (string.IsNullOrWhiteSpace(lead.Timestamp))
                 lead.Timestamp = NormalizeApiTimestamp(string.Empty);
         }
 
-        private void ValidateLead(ShbFinanceLeadRecord lead)
+        private async Task ValidateLeadAsync(ShbFinanceLeadFormModel model)
         {
+            var lead = model.Lead;
             if (lead == null)
             {
                 ModelState.AddModelError("Lead", "Dữ liệu lead không hợp lệ.");
                 return;
             }
+            lead.FullName = (lead.FullName ?? "").Trim();
+            lead.PhoneNumber = (lead.PhoneNumber ?? "").Trim();
+            lead.NationalId = (lead.NationalId ?? "").Trim();
+            lead.Address = (lead.Address ?? "").Trim();
+            lead.IssuePlace = (lead.IssuePlace ?? "").Trim();
+            lead.SaleNote = (lead.SaleNote ?? "").Trim();
+            lead.ScoreRange = (lead.ScoreRange ?? "").Trim();
+            await LoadFormOptionsAsync(model);
             if (lead.TsLeadId <= 0) ModelState.AddModelError("Lead.TsLeadId", "Mã lead phía đối tác phải lớn hơn 0.");
             if (string.IsNullOrWhiteSpace(lead.FullName)) ModelState.AddModelError("Lead.FullName", "Vui lòng nhập họ tên.");
             if (string.IsNullOrWhiteSpace(lead.PhoneNumber)) ModelState.AddModelError("Lead.PhoneNumber", "Vui lòng nhập số điện thoại.");
@@ -553,6 +640,30 @@ namespace VS_LOAN.Core.Web.Controllers
             if (string.IsNullOrWhiteSpace(lead.ProductCode)) ModelState.AddModelError("Lead.ProductCode", "Vui lòng chọn sản phẩm.");
             if (string.IsNullOrWhiteSpace(lead.Source)) ModelState.AddModelError("Lead.Source", "Vui lòng chọn nguồn lead.");
             if (!string.IsNullOrWhiteSpace(lead.ScoreRange) && !IsValidScoreRange(lead.ScoreRange)) ModelState.AddModelError("Lead.ScoreRange", "Dải điểm phải có dạng min-max và min < max.");
+            if (lead.FullName.Length > 250) ModelState.AddModelError("Lead.FullName", "Họ tên tối đa 250 ký tự.");
+            if (lead.Address.Length > 1000) ModelState.AddModelError("Lead.Address", "Địa chỉ tối đa 1.000 ký tự.");
+            if (lead.SaleNote.Length > 1000) ModelState.AddModelError("Lead.SaleNote", "Ghi chú tối đa 1.000 ký tự.");
+            if (lead.IssuePlace.Length > 250) ModelState.AddModelError("Lead.IssuePlace", "Nơi cấp tối đa 250 ký tự.");
+            if (lead.LoanAmtPropose > 9999999999999999.99m || decimal.Round(lead.LoanAmtPropose, 2) != lead.LoanAmtPropose) ModelState.AddModelError("Lead.LoanAmtPropose", "Số tiền vượt giới hạn hoặc có quá 2 chữ số thập phân.");
+            if (lead.LoanTerm.HasValue && lead.LoanTerm.Value <= 0) ModelState.AddModelError("Lead.LoanTerm", "Kỳ hạn phải là số tháng nguyên dương.");
+            if (!string.IsNullOrEmpty(lead.Province) && !model.Provinces.Any(x => x.Code == lead.Province)) ModelState.AddModelError("Lead.Province", "Tỉnh/thành không tồn tại trong danh mục.");
+            if (!string.IsNullOrEmpty(lead.District) && !model.Districts.Any(x => x.Code == lead.District)) ModelState.AddModelError("Lead.District", "Quận/huyện không thuộc tỉnh/thành đã chọn.");
+            ValidateMasterSelection("ProductCode", lead.ProductCode, model.ProductOptions);
+            ValidateMasterSelection("Sex", lead.Sex, model.SexOptions);
+            ValidateMasterSelection("TelcoCode", lead.TelcoCode, model.TelcoOptions);
+            ValidateMasterSelection("IncomeLevel", lead.IncomeLevel.HasValue ? lead.IncomeLevel.Value.ToString(CultureInfo.InvariantCulture) : null, model.IncomeOptions);
+            DateTime birth, issue;
+            var today = DateTime.UtcNow.AddHours(7).Date;
+            var validBirth = DateTime.TryParseExact(lead.DateOfBirth, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out birth);
+            var validIssue = DateTime.TryParseExact(lead.IssueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out issue);
+            if (!string.IsNullOrWhiteSpace(lead.DateOfBirth) && (!validBirth || birth >= today)) ModelState.AddModelError("Lead.DateOfBirth", "Ngày sinh phải hợp lệ và trước hôm nay.");
+            if (!string.IsNullOrWhiteSpace(lead.IssueDate) && (!validIssue || issue > today || (validBirth && issue < birth))) ModelState.AddModelError("Lead.IssueDate", "Ngày cấp phải hợp lệ, không sau hôm nay hoặc trước ngày sinh.");
+        }
+
+        private void ValidateMasterSelection(string field, string value, List<ShbFinanceMasterData> options)
+        {
+            if (!string.IsNullOrWhiteSpace(value) && !options.Any(x => x.ItemCode == value))
+                ModelState.AddModelError("Lead." + field, "Giá trị không tồn tại trong danh mục.");
         }
 
         private static bool IsValidScoreRange(string value)
@@ -563,7 +674,7 @@ namespace VS_LOAN.Core.Web.Controllers
             return match.Success
                 && long.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out minScore)
                 && long.TryParse(match.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out maxScore)
-                && minScore < maxScore;
+                && minScore < maxScore && minScore >= 0 && maxScore <= 1000;
         }
 
         private static string NormalizeMetadata(string metadata)
@@ -573,13 +684,39 @@ namespace VS_LOAN.Core.Web.Controllers
             return metadata.Trim();
         }
 
-        private static ShbFinanceLeadRequest ToApiRequest(ShbFinanceLeadRecord lead)
+        private static void ApplyPartnerSale(ShbFinanceLeadRecord lead, Nhanvien creator)
         {
+            lead.SaleMobile = creator == null ? string.Empty : (creator.Dien_Thoai ?? string.Empty).Trim();
+            lead.SaleUser = creator == null ? string.Empty : (creator.ShbSaleUser ?? string.Empty).Trim();
+            lead.SaleCode = creator == null ? string.Empty : (creator.ShbSaleCode ?? string.Empty).Trim();
+            lead.SaleName = creator == null ? string.Empty : (creator.ShbSaleName ?? string.Empty).Trim();
+        }
+
+        private static string ValidatePartnerSale(Nhanvien creator)
+        {
+            if (creator == null || creator.Xoa == 1 || creator.IsDeleted)
+                return "Nhân viên tạo lead không tồn tại hoặc đã bị xóa. Vui lòng kiểm tra hồ sơ nhân viên.";
+            var missing = new List<string>();
+            if (string.IsNullOrWhiteSpace(creator.Dien_Thoai)) missing.Add("saleMobile (số điện thoại nhân viên)");
+            if (string.IsNullOrWhiteSpace(creator.ShbSaleUser)) missing.Add("saleUser");
+            if (string.IsNullOrWhiteSpace(creator.ShbSaleCode)) missing.Add("saleCode");
+            if (string.IsNullOrWhiteSpace(creator.ShbSaleName)) missing.Add("saleName");
+            if (missing.Count > 0)
+                return "Vui lòng bổ sung thông tin đối tác SHB Finance của nhân viên tạo lead: " + string.Join(", ", missing) + ".";
+            if (!Regex.IsMatch(creator.Dien_Thoai.Trim(), @"^(0[0-9]{9}|\+84[0-9]{9}|84[0-9]{9})$"))
+                return "Số điện thoại của nhân viên tạo lead không hợp lệ. Vui lòng cập nhật hồ sơ nhân viên.";
+            return null;
+        }
+
+        private static ShbFinanceLeadRequest ToApiRequest(ShbFinanceLeadRecord lead, Nhanvien creator)
+        {
+            var partnerError = ValidatePartnerSale(creator);
+            if (partnerError != null) throw new InvalidOperationException(partnerError);
             return new ShbFinanceLeadRequest
             {
                 FlowName = lead.FlowName,
                 Source = ShbPartnerSource,
-                TsLeadId = lead.TsLeadId,
+                TsLeadId = 122026,
                 FullName = lead.FullName,
                 NationalId = lead.NationalId,
                 IssueDate = OptionalValue(lead.IssueDate),
@@ -589,10 +726,10 @@ namespace VS_LOAN.Core.Web.Controllers
                 PhoneNumber = lead.PhoneNumber,
                 LoanAmtPropose = lead.LoanAmtPropose,
                 LoanTerm = lead.LoanTerm,
-                SaleMobile = ShbPartnerSaleMobile,
-                SaleUser = ShbPartnerSaleUser,
-                SaleCode = ShbPartnerSaleCode,
-                SaleName = ShbPartnerSaleName,
+                SaleMobile = creator.Dien_Thoai.Trim(),
+                SaleUser = creator.ShbSaleUser.Trim(),
+                SaleCode = creator.ShbSaleCode.Trim(),
+                SaleName = creator.ShbSaleName.Trim(),
                 TeamLeadSale = string.Empty,
                 SaleNote = OptionalValue(lead.SaleNote),
                 Address = lead.Address,

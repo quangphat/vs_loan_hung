@@ -40,6 +40,8 @@ namespace VS_LOAN.Core.Web
         /// </remarks>
         public static void RegisterTypes(IUnityContainer container)
         {
+            container.RegisterType<Modules.SFinance.ISFinanceSettings, Modules.SFinance.JsonSFinanceSettings>();
+            container.RegisterType<Modules.SFinance.ISFinanceAccessService, Modules.SFinance.SFinanceAccessService>();
             // NOTE: To load from web.config uncomment the line below.
             // Make sure to add a Unity.Configuration to the using statements.
             // container.LoadConfiguration();

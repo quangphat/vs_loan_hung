@@ -1,307 +1,39 @@
-﻿@using VS_LOAN.Core.Web.Resources;
-@{
-    ViewBag.Title = "Nhân sự";
-    Layout = "~/Views/Shared/_Layout.cshtml";
-}
-
-<div class="main-content-inner">
-    <div class="breadcrumbs" id="breadcrumbs">
-        <ul class="breadcrumb">
-            <li>
-                <a href="#" class="active">Duyệt hồ sơ</a>
-            </li>
-        </ul>
-    </div>
-    <div class="page-content" id="panel_body">
-        <div class="row">
-            <div class="col-xs-12">
-                <form class="form-horizontal" role="form">
-                    <div class="space-4"></div>
-                    <div class="form-group">
-                        <label class="col-sm-1  col-xs-12 control-label no-padding-right" for="form-field-1">Vai trò trên trang</label>
-                        <div class="col-sm-5 col-xs-12 ">
-                            <select id="ddlRole" class="chosen-select form-control" data-placeholder="Vai trò trên trang"></select>
-                        </div>
-                        <label class="col-sm-1  col-xs-12 control-label no-padding-right" for="form-field-1">Tìm kiếm</label>
-                        <div class="col-sm-5 col-xs-12 ">
-                            <input type="text" class="form-control" id="txtFreeText" placeholder="Tìm kiếm" />
-                        </div>
-
-                    </div>
-                    <div class="form-group text-right">
-                        <div class="col-xs-12 ">
-                            <a class="btn btn-primary" id="btnSearch">
-                                Tìm kiếm
-                            </a>
-                            <a class="btn btn-primary" href="/Employee/AddNew">
-                                Tạo mới
-                            </a>
-                        </div>
-                    </div>
-
-                </form>
-                <hr>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-sm-12">
-                <div class="clearfix">
-                    <div class="pull-right tableTools-container"></div>
-                </div>
-                <div class="table-header">
-                    Danh sách hồ sơ
-                </div>
-                <div class="dataTables_wrapper form-inline no-footer">
-                    <div class="row">
-                        <div class="col-xs-6">
-                            <label>
-                                Hiển thị
-                                <select id="ddlLimit" class="form-control input-sm" onchange="onSelectLimit()">
-                                    <option value="10">10</option>
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
-                                    <option value="100">100</option>
-                                </select> dòng mỗi trang
-                            </label>
-                        </div>
-                    </div>
-                </div>
-                <!-- div.table-responsive -->
-                <!-- div.dataTables_borderWrap -->
-                <div class="col">
-                    <div class="report-table-custom--overflow">
-                        <table id="dtSource" class="report-table-custom table table-striped table-bordered table-hover">
-                            <thead class="table-header">
-                                <tr>
-                                    <th class="center w-45">STT</th>
-                                    <th class="m-w-120">Họ tên</th>
-                                    <th class="w-150">ID</th>
-                                    <th class="w-150">Mã</th>
-                                    <th class="w-150">Tên đăng nhập</th>
-                                    <th style="width: 150px">Email</th>
-                                    <th class="w-84">Số điện thoại</th>
-                                    <th style="width: 150px">Vai trò trên trang</th>
-                                    <th class="m-w-300">Khu vực</th>
-                                    <th class="w-150">Ngày vào làm</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="clearfix" />
-                <div class="one-row no-gutters justify-content-between paginate mb-50">
-                    <div class="col-auto">
-                        <div class="dataTables_info" id="dtSource_info" role="status" aria-live="polite"></div>
-                    </div>
-                    <div class="col-auto">
-                        <div class="one-row no-gutters align-items-center">
-                            <div class="col-auto">
-                                <span id="totalPage"></span>
-                            </div>
-                            <div class="col">
-                                <div class="dataTables_paginate paging_simple_numbers" id="dtSource_paginate">
-                                    <ul class="pagination" id="paging"></ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <!-- /.col -->
-        </div>
-        <div class="clearfix"></div>
-
-        <div class="clearfix"></div>
-    </div>
-</div>
+﻿@{ ViewBag.Title = "Nhân sự"; Layout = "~/Views/Shared/_Layout.cshtml"; }
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><span class="admin-eyebrow">QUẢN TRỊ</span><h1 class="shb-title">Danh sách nhân viên</h1><p class="shb-subtitle">Thông tin tài khoản, liên hệ và tình trạng làm việc.</p></div><a class="btn btn-primary" href="@Url.Action("AddNew")"><i class="fa fa-plus"></i> Thêm nhân viên</a></div>
+    <section class="shb-card"><div class="shb-card-body"><form id="employeeSearch" class="shb-filter-bar">
+        <div class="form-group"><label for="employeeQuery">Tìm nhân viên</label><input id="employeeQuery" class="form-control" placeholder="Tên, mã, tài khoản, email, điện thoại" maxlength="250" /></div>
+        <div class="form-group"><label for="filterRole">Vai trò</label><select id="filterRole" class="form-control"><option value="0">Tất cả</option><option value="3">Sale</option><option value="2">Quản lý</option><option value="1">Admin</option></select></div>
+        <div class="form-group"><label for="employeeLimit">Số dòng mỗi trang</label><select id="employeeLimit" class="form-control"><option>10</option><option>25</option><option>50</option><option>100</option></select></div>
+        <button class="btn btn-primary" type="submit">Tìm kiếm</button>
+    </form></div></section>
+    <div id="employeeError" class="alert alert-danger" hidden role="alert"></div>
+    <section class="shb-card"><div class="table-responsive"><table class="table shb-table employee-table"><thead><tr><th>STT</th><th>Ảnh</th><th>Họ tên</th><th>ID</th><th>Mã nhân viên</th><th>Tên đăng nhập</th><th>Email</th><th>Điện thoại</th><th>Vai trò</th><th>Ngày vào làm</th><th>Ngày nghỉ</th><th>Trạng thái làm việc</th><th>Ngày tạo</th><th></th></tr></thead><tbody id="employeeRows"></tbody></table></div><div class="admin-pagination"><span id="employeeTotal" role="status"></span><div><button type="button" class="btn btn-default" id="employeePrev">Trước</button> <span id="employeePage"></span> <button type="button" class="btn btn-default" id="employeeNext">Sau</button></div></div></section>
+</div></div>
 <script>
-    var queries = new URLSearchParams(window.location.search);
-    var page = 1;
-    var limit = 10;
-    var pageMargin = 2;
-    var totalPage = 1;
-    var totalRecord = 0;
-    $(document).ready(function e() {
-        setTimeout(function () {
-
-        }, 500);
-
-        setDateTimeInput("#txtFromWorkDate", true, -30);
-        setDateTimeInput("#txtToWorkDate", true);
-        setDateTimeInput("#txtFromCreatedDate", false);
-        setDateTimeInput("#txtToCreatedDate", false);
-        getRoles("#ddlRole")
-        preventTxtSearchEnter();
-        window.addEventListener('popstate', function (e) {
-
-            queries = new URLSearchParams(window.location.search)
-            page = queries.get("page");
-            if (isNullOrUndefined(page) || isNullOrWhiteSpace(page))
-                page = 1;
-            else
-                page = parseInt(page)
-            limit = queries.get("limit")
-            if (isNullOrUndefined(limit) || isNullOrWhiteSpace(limit))
-                limit = 10;
-            else
-                limit = parseInt(limit)
-            getData(page, limit, memberId, true)
-        });
-        setTableLimit("#ddlLimit");
-        bindQueries()
-        getData(page, limit)
-    })
-
-    var strLoading = '@Global.Message_Loading';
-    $('#btnSearch').click(function (e) {
-        getData(page, limit);
-    });
-    function onClickPage(page) {
-        page = page;
-        getData(page, limit);
+(function () {
+    var page = 1, pages = 1, requestId = 0;
+    function date(value) { if (!value) return '—'; var match = /\/Date\((-?\d+)/.exec(value), d = match ? new Date(parseInt(match[1], 10)) : new Date(value); return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('vi-VN'); }
+    function load() {
+        var id = ++requestId, limit = parseInt($('#employeeLimit').val(), 10); $('#employeeError').prop('hidden', true);
+        $.getJSON('@Url.Action("Search")', { page: page, limit: limit, roleId: $('#filterRole').val(), freetext: $('#employeeQuery').val() }).done(function (r) {
+            if (id !== requestId) return;
+            if (!r.success) { $('#employeeError').prop('hidden', false).text(r.code); return; }
+            var data = r.data || {}, rows = data.Datas || [], total = data.TotalRecord || 0; pages = Math.max(1, Math.ceil(total / limit));
+            if (page > pages) { page = pages; load(); return; }
+            var body = $('#employeeRows').empty();
+            $.each(rows, function (i, item) {
+                var tr = $('<tr/>').appendTo(body); function cell(value) { return $('<td/>').text(value == null || value === '' ? '—' : value).appendTo(tr); }
+                cell((page - 1) * limit + i + 1); var imageCell = cell(''); $('<img/>', { src: item.AvatarUrl || '@Url.Content("~/Content/ace-master/assets/avatars/profile-pic.jpg")', alt: '', 'class': 'employee-avatar-small' }).appendTo(imageCell.empty());
+                $('<a/>', { href: '@Url.Action("Edit")/' + item.Id, text: item.FullName }).appendTo(cell('').empty());
+                $.each([item.Id, item.Code, item.UserName, item.Email, item.Phone, item.RoleName, date(item.WorkDate), date(item.LeaveDate)], function (_, value) { cell(value); });
+                cell({ WORKING: 'Đang làm việc', ON_LEAVE: 'Tạm nghỉ', LEFT: 'Đã nghỉ việc' }[item.EmploymentStatus] || 'Đang làm việc'); cell(date(item.CreatedTime));
+                $('<a/>', { href: '@Url.Action("Edit")/' + item.Id, text: 'Chỉnh sửa', 'class': 'btn btn-sm btn-default' }).appendTo(cell('').empty());
+            });
+            if (!rows.length) body.append($('<tr/>').append($('<td/>', { colspan: 14, 'class': 'shb-empty text-center', text: 'Không tìm thấy nhân viên.' })));
+            $('#employeeTotal').text(total + ' nhân viên'); $('#employeePage').text(page + ' / ' + pages); $('#employeePrev').prop('disabled', page <= 1); $('#employeeNext').prop('disabled', page >= pages);
+        }).fail(function () { if (id === requestId) $('#employeeError').prop('hidden', false).text('Không tải được danh sách nhân viên.'); });
     }
-    function bindQueries() {
-
-        $('#txtFreeText').val(queries.get("freetext"))
-
-        page = queries.get("page");
-        if (isNullOrUndefined(page) || isNullOrWhiteSpace(page))
-            page = 1;
-        else
-            page = parseInt(page)
-        limit = queries.get("limit")
-        if (isNullOrUndefined(limit) || isNullOrWhiteSpace(limit))
-            limit = 10;
-        else
-            limit = parseInt(limit)
-        $("#ddlLimit").val(limit)
-        let workFromDate = queries.get("workFromDate");
-
-        if (!isNullOrWhiteSpace(workFromDate)) {
-            setValueForDateInput("#txtFromWorkDate", workFromDate)
-        }
-        let workToDate = queries.get("workToDate");
-        if (!isNullOrWhiteSpace(workToDate)) {
-            setValueForDateInput("#txtToWorkDate", workToDate)
-        }
-
-
-    }
-    function renderStatus(statusId) {
-        var statusString = "";
-
-        return "<td class='text-left'>" + statusString + "</td>";;
-    }
-    function onSelectLimit() {
-        limit = $("#ddlLimit").val()
-        getData(1, limit)
-    }
-
-    function renderRow(index, rowData) {
-        page = queries.get("page");
-        if (isNullOrUndefined(page) || isNullOrWhiteSpace(page))
-            page = 1;
-        else
-            page = parseInt(page)
-        limit = queries.get("limit")
-        if (isNullOrUndefined(limit) || isNullOrWhiteSpace(limit))
-            limit = 10;
-        else
-            limit = parseInt(limit)
-        var stt = (page - 1) * limit + index + 1;
-        return "<tr role='row' class = 'odd'>"
-            + renderTextCenter(stt, '', 'center w-45')
-            + renderTextLink(rowData.FullName, `/employee/edit/${rowData.Id}`, '', "m-w-120")
-            + renderTextLeft(rowData.Id, '', "w-150")
-            + renderTextLeft(rowData.Code, '', "w-150")
-            + renderTextLeft(rowData.UserName, '', "w-150")
-            + renderTextLeft(rowData.Email, '','w-150')
-            + renderTextLeft(rowData.Phone, '','w-84')
-            + renderTextLeft(rowData.RoleName, '', "w-150")
-            + renderTextLeft(rowData.Location, '', "m-w-300")
-            + renderTextLeft(rowData.WorkDate, 'datetime', 'w-150')
-            + "</tr>";
-    }
-    function renderTableBody(datas) {
-        var tableBody = $("#dtSource").find("tbody");
-        tableBody.empty();
-        if (isNullOrNoItem(datas))
-            return;
-        $.each(datas, function (index, item) {
-            tableBody.append(renderRow(index, item));
-        });
-
-    }
-    function onEdit(id) {
-        if (isNullOrUndefined(id))
-            return;
-        window.location = "/employee/edit/" + id;
-    }
-    function getData(page, limit,memberId=0, isPopState = false)
-    {
-        //showBlock($('#panel_body'), strLoading);
-        //console.log($("#txtFromWorkDate").val())
-        //console.log(formatDateFromString('29/11/2019'));
-        $.ajax( {
-                url: '/Employee/Search',
-                type: "GET",
-            contentType: "application/json",
-
-            data: {
-                'page': page,
-                'limit': limit,
-                'workFromDate': $("#txtFromWorkDate").val(),
-                'workToDate': $("#txtToWorkDate").val(),
-                'roleId': isNullOrUndefined($("#ddlRole").val())? 0: parseInt($("#ddlRole").val()),
-                'freetext': $("#txtFreeText").val(),
-
-            },
-            success: function (response) {
-                if (response.Message == null) {
-                    totalRecord = response.data.TotalRecord;
-                    let search = this.url.replace("/Employee/Index", "");
-                    debugger
-                    search = search.replace("/Employee/Search", "")
-                    queries = new URLSearchParams(search)
-                    page = queries.get("page");
-                    if (isNullOrUndefined(page) || isNullOrWhiteSpace(page))
-                        page = 1;
-                    else
-                        page = parseInt(page)
-                    limit = queries.get("limit")
-                    if (isNullOrUndefined(limit) || isNullOrWhiteSpace(limit))
-                        limit = 10;
-                    else
-                        limit = parseInt(limit)
-                    renderTableBody(response.data.Datas)
-                    renderPageList(page, limit, totalRecord)
-                    totalPage = getTotalPage(totalRecord, limit);
-                    $("#dtSource_info").text("Tổng: " + totalRecord + " items");
-                    $("#totalPage").text("Tổng: " + totalPage + " trang");
-                }
-                else {
-                    swal({
-                        title: "",
-                        text: response.Message.ErrorMessage,
-                        type: "error",
-                        timer: 4000,
-                        showConfirmButton: true,
-                    });
-                }
-            },
-                error: function (jqXHR, exception) {
-                    showError(jqXHR, exception);
-                },
-                complete: function () {
-                    $('#panel_body').unblock();
-                    if (!isPopState) {
-                        var requestUrl = this.url.replace("/Search", "/index")
-                        window.history.pushState(requestUrl, this.title, requestUrl)
-                    }
-
-            }
-        })
-
-    }
+    $('#employeeSearch').on('submit', function (e) { e.preventDefault(); page = 1; load(); }); $('#employeeLimit').on('change', function () { page = 1; load(); }); $('#employeePrev').on('click', function () { if (page > 1) { page--; load(); } }); $('#employeeNext').on('click', function () { if (page < pages) { page++; load(); } }); load();
+})();
 </script>

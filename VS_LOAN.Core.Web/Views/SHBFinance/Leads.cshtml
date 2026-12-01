@@ -13,6 +13,7 @@
         <ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li class="active">Quản lý lead</li></ul>
     </div>
     <div class="page-content">
+        <div id="leadActionToken" hidden>@Html.AntiForgeryToken()</div>
         <div class="shb-page-header">
             <div>
                 <h3 class="shb-title"><i class="fa fa-users"></i> Quản lý lead</h3>
@@ -85,6 +86,8 @@
                             <td>@item.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-right shb-actions">
                                 <a class="btn btn-xs btn-default" title="Xem chi tiết" href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })"><i class="fa fa-eye"></i></a>
+                                <button type="button" class="btn btn-xs btn-default js-clone" data-id="@item.Id" title="Clone lead — tạo bản sao với mã mới"><i class="fa fa-copy"></i> Clone</button>
+                                @if (status == "DRAFT" && String.IsNullOrWhiteSpace(item.PartnerLeadId)) { <button type="button" class="btn btn-xs btn-danger js-delete-draft" data-id="@item.Id" title="Xóa lead nháp"><i class="fa fa-trash"></i> Xóa</button> }
                                 @if (!String.IsNullOrWhiteSpace(item.PartnerLeadId)) { <button type="button" class="btn btn-xs btn-info js-track" data-id="@item.Id" title="Cập nhật trạng thái"><i class="fa fa-refresh"></i></button> }
                                 @if (Model.IsAdmin && (status == "DRAFT" || status == "ERROR" || status == "REJECT" || status == "DUPLICATE")) { <button type="button" class="btn btn-xs btn-primary js-send" data-id="@item.Id" title="Đẩy sang đối tác"><i class="fa fa-paper-plane"></i></button> }
                             </td>
@@ -101,12 +104,19 @@
         function callAction(url, id, button, successText, data) {
             button.prop('disabled', true).addClass('disabled');
             showBlockUI('Đang thực hiện...');
-            $.ajax({ url: url, type: 'POST', data: data || { id: id }, timeout: 75000 }).done(function (result) {
-                if (result && result.success) { alert(result.code || successText); window.location.reload(); }
+            var requestData = $.extend({}, data || { id: id }, { __RequestVerificationToken: $('#leadActionToken input').val() });
+            $.ajax({ url: url, type: 'POST', data: requestData, timeout: 75000 }).done(function (result) {
+                if (result && result.success) { alert(result.code || successText); if (result.data && result.data.redirectUrl) window.location.href = result.data.redirectUrl; else window.location.reload(); }
                 else { alert(result && result.code ? result.code : 'Thao tác thất bại.'); }
             }).fail(function (xhr, textStatus) { alert(textStatus === 'timeout' ? 'API không phản hồi trong thời gian cho phép. Vui lòng kiểm tra môi trường và thử lại.' : 'Không thể kết nối máy chủ.'); }).always(function () { button.prop('disabled', false).removeClass('disabled'); $.unblockUI(); });
         }
         $('.js-track').on('click', function () { callAction('@Url.Action("Track", "SHBFinance")', $(this).data('id'), $(this), 'Đã cập nhật trạng thái.'); });
+        $('.js-clone').on('click', function () {
+            if (confirm('Tạo bản sao lead với mã mới và trạng thái DRAFT?')) callAction('@Url.Action("CloneLead", "SHBFinance")', $(this).data('id'), $(this), 'Đã nhân bản lead.');
+        });
+        $('.js-delete-draft').on('click', function () {
+            if (confirm('Xóa lead nháp này? Thao tác không thể hoàn tác.')) callAction('@Url.Action("DeleteDraftLead", "SHBFinance")', $(this).data('id'), $(this), 'Đã xóa lead nháp.');
+        });
         $('.js-send').on('click', function () {
             if (confirm('Xác nhận đẩy lead này sang SHB Finance?')) callAction('@Url.Action("SendToPartner", "SHBFinance")', $(this).data('id'), $(this), 'Đã đẩy lead.');
         });

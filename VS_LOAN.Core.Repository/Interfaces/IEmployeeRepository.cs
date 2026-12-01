@@ -11,6 +11,7 @@ namespace VS_LOAN.Core.Repository.Interfaces
 {
     public interface IEmployeeRepository
     {
+        Task<string> SuggestUserName(string baseUserName);
         Task<List<OptionSimple>> GetEmployeesByGroupId(int groupId, bool isLeader = false);
         Task<bool> ResetPassord(int id, string password, int updatedBy);
         Task<OptionSimple> GetEmployeeByCode(string code);

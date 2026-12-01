@@ -1,0 +1,8 @@
+@model VS_LOAN.Core.Entity.Model.ShbFinanceReportModel
+<div class="admin-kpis">
+    <div class="admin-kpi blue"><small>TỔNG SỐ LEAD</small><strong>@Model.Summary.Total.ToString("N0")</strong><p>Theo phạm vi tài khoản và bộ lọc</p></div>
+    <div class="admin-kpi"><small>CHỜ GỬI ĐỐI TÁC</small><strong>@Model.Summary.Draft.ToString("N0")</strong><p>Lead đã lưu, đang chờ xử lý</p></div>
+    <div class="admin-kpi"><small>ĐANG XỬ LÝ</small><strong>@Model.Summary.Processing.ToString("N0")</strong><p>Tiếp nhận, thẩm định và phê duyệt</p></div>
+    <div class="admin-kpi"><small>ĐÃ DUYỆT / GIẢI NGÂN</small><strong>@Model.Summary.Completed.ToString("N0")</strong><p>APPROVED · DISBURSMENT · SUCCESS</p></div>
+</div>
+<div class="shb-detail-status"><div><small>Tổng tiền vay đề xuất (VNĐ)</small><strong>@Model.Summary.ProposedAmount.ToString("N0")</strong></div><div><small>Lỗi / từ chối / hủy / trùng</small><strong>@Model.Summary.Failed.ToString("N0") lead</strong></div><div><small>Chỉ tiêu tiền vay</small><span>Số tiền đề xuất theo hồ sơ khách hàng.</span></div></div>

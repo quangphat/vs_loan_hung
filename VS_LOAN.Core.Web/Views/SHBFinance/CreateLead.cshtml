@@ -2,72 +2,75 @@
 @using VS_LOAN.Core.Entity.Model
 @model ShbFinanceLeadFormModel
 @{
-    ViewBag.Title = "SHB Finance - Nhập lead";
+    ViewBag.Title = Model.IsEdit ? "Cập nhật lead" : "Nhập lead SHB Finance";
     Layout = "~/Views/Shared/_Layout.cshtml";
+    var today = DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
 }
-<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
-<script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
-<div class="main-content-inner shb-page">
-    <div class="breadcrumbs" id="breadcrumbs"><ul class="breadcrumb"><li><i class="fa fa-exchange"></i> SHB Finance</li><li><a href="@Url.Action("Leads", "SHBFinance")">Quản lý lead</a></li><li class="active">Nhập lead</li></ul></div>
-    <div class="page-content">
-        <div class="shb-page-header"><div><h3 class="shb-title"><i class="fa @(Model.IsEdit ? "fa-pencil" : "fa-plus-circle")"></i> @(Model.IsEdit ? "Cập nhật hồ sơ lead" : "Nhập hồ sơ lead")</h3><p class="shb-subtitle">Thông tin được lưu nội bộ trước; Admin là người duy nhất được phép đẩy sang đối tác.</p></div><a href="@Url.Action("Leads", "SHBFinance")" class="btn btn-default"><i class="fa fa-arrow-left"></i> Danh sách</a></div>
-        @Html.ValidationSummary(false, "Vui lòng kiểm tra lại thông tin:", new { @class = "alert alert-danger" })
-        @using (Html.BeginForm(Model.IsEdit ? "EditLead" : "CreateLead", "SHBFinance", FormMethod.Post, new { id = "leadForm", @class = "shb-form" }))
-        {
-            @Html.AntiForgeryToken()
-            <div class="row">
-                <div class="col-md-8">
-                    <div class="shb-card"><div class="shb-card-heading"><i class="fa fa-user"></i> Thông tin khách hàng</div><div class="shb-card-body">
-                        <div class="row">
-                            <div class="col-sm-6 form-group"><label>Mã lead phía đối tác <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.TsLeadId, new { @class = "form-control", type = "number", min = "1", required = "required", placeholder = "tsLeadId" })@Html.ValidationMessageFor(x => x.Lead.TsLeadId)</div>
-                            <div class="col-sm-6 form-group"><label>Họ và tên <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.FullName, new { @class = "form-control", placeholder = "Nguyễn Văn A" })@Html.ValidationMessageFor(x => x.Lead.FullName)</div>
-                        </div>
-                        <div class="row">
-                            <div class="col-sm-6 form-group"><label>CMND/CCCD</label>@Html.TextBoxFor(x => x.Lead.NationalId, new { @class = "form-control", placeholder = "9 hoặc 12 chữ số", pattern = "^(\\d{9}|\\d{12})$" })@Html.ValidationMessageFor(x => x.Lead.NationalId)</div>
-                            <div class="col-sm-6 form-group"><label>Số điện thoại <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.PhoneNumber, new { @class = "form-control", inputmode = "tel", placeholder = "09xxxxxxxx", required = "required", pattern = "^(84|\\+84|0)(3[2-9]|5[2689]|7[06789]|8\\d|9\\d)\\d{7}$" })@Html.ValidationMessageFor(x => x.Lead.PhoneNumber)</div>
-                        </div>
-                        <div class="row">
-                            <div class="col-sm-4 form-group"><label>Giới tính</label>@Html.DropDownListFor(x => x.Lead.Sex, new SelectList(Model.SexOptions, "ItemCode", "ItemName", Model.Lead.Sex), "-- Chọn --", new { @class = "form-control" })</div>
-                            <div class="col-sm-4 form-group"><label>Ngày sinh</label>@Html.TextBoxFor(x => x.Lead.DateOfBirth, new { @class = "form-control", type = "date" })</div>
-                            <div class="col-sm-4 form-group"><label>Ngày cấp giấy tờ</label>@Html.TextBoxFor(x => x.Lead.IssueDate, new { @class = "form-control", type = "date" })</div>
-                        </div>
-                        <div class="row"><div class="col-sm-6 form-group"><label>Nơi cấp giấy tờ</label>@Html.TextBoxFor(x => x.Lead.IssuePlace, new { @class = "form-control" })</div><div class="col-sm-6 form-group"><label>Địa chỉ <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.Address, new { @class = "form-control", placeholder = "Số nhà, đường..." })</div></div>
-                        <div class="row">
-                            <div class="col-sm-6 form-group"><label>Tỉnh/thành <span class="shb-required">*</span></label><select id="province" name="Lead.Province" class="form-control" required><option value="">-- Chọn tỉnh/thành --</option>@foreach (var item in Model.Provinces) { <option value="@item.Code" @(item.Code == Model.Lead.Province ? "selected" : "")>@item.Name</option> }</select></div>
-                            <div class="col-sm-6 form-group"><label>Quận/huyện <span class="shb-required">*</span></label><select id="district" name="Lead.District" class="form-control" required><option value="">-- Chọn quận/huyện --</option>@foreach (var item in Model.Districts) { <option value="@item.Code" @(item.Code == Model.Lead.District ? "selected" : "")>@item.Name</option> }</select></div>
-                        </div>
-                    </div></div>
-                    <div class="shb-card"><div class="shb-card-heading"><i class="fa fa-money"></i> Khoản vay và sản phẩm</div><div class="shb-card-body">
-                        <div class="row"><div class="col-sm-4 form-group"><label>Số tiền đề xuất <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.LoanAmtPropose, new { @class = "form-control", type = "number", min = "1", step = "1000" })</div><div class="col-sm-4 form-group"><label>Kỳ hạn (tháng)</label>@Html.TextBoxFor(x => x.Lead.LoanTerm, new { @class = "form-control", type = "number", min = "1" })</div><div class="col-sm-4 form-group"><label>Mức thu nhập</label>@Html.DropDownListFor(x => x.Lead.IncomeLevel, new SelectList(Model.IncomeOptions, "ItemCode", "ItemName", Model.Lead.IncomeLevel.HasValue ? Model.Lead.IncomeLevel.Value.ToString() : ""), "-- Chọn --", new { @class = "form-control" })</div></div>
-                        <div class="row"><div class="col-sm-6 form-group"><label>Sản phẩm <span class="shb-required">*</span></label>@Html.DropDownListFor(x => x.Lead.ProductCode, new SelectList(Model.ProductOptions, "ItemCode", "ItemName", Model.Lead.ProductCode), "-- Chọn sản phẩm --", new { @class = "form-control" })</div><div class="col-sm-6 form-group"><label>Nhà mạng</label>@Html.DropDownListFor(x => x.Lead.TelcoCode, new SelectList(Model.TelcoOptions, "ItemCode", "ItemName", Model.Lead.TelcoCode), "-- Chọn nhà mạng --", new { @class = "form-control" })</div></div>
-                        <div class="row"><div class="col-sm-6 form-group"><label>Dải điểm</label>@Html.TextBoxFor(x => x.Lead.ScoreRange, new { @class = "form-control", pattern = "^\\d+-\\d+$", title = "Nhập dạng min-max, ví dụ 1-10; min phải nhỏ hơn max" })</div><div class="col-sm-6 form-group"><label>Ghi chú sale</label>@Html.TextBoxFor(x => x.Lead.SaleNote, new { @class = "form-control" })</div></div>
-                    </div></div>
-                </div>
-                <div class="col-md-4">
-                    <div class="shb-card"><div class="shb-card-heading"><i class="fa fa-id-card-o"></i> Nguồn và người phụ trách</div><div class="shb-card-body">
-                        <div class="form-group"><label>Nguồn lead <span class="shb-required">*</span></label>@Html.DropDownListFor(x => x.Lead.Source, new SelectList(Model.SourceOptions, "ItemCode", "ItemName", Model.Lead.Source), "-- Chọn nguồn --", new { @class = "form-control", required = "required" })</div>
-                        <div class="form-group"><label>Sale user</label><input class="form-control" value="@Model.Lead.SaleUser" readonly /><small class="help-block">Tự lấy từ tài khoản đăng nhập.</small></div>
-                        <div class="form-group"><label>Mã sale</label><input class="form-control" value="@Model.Lead.SaleCode" readonly /></div>
-                        <div class="form-group"><label>Tên sale</label><input class="form-control" value="@Model.Lead.SaleName" readonly /></div>
-                        <div class="form-group"><label>Quản lý sale</label><input class="form-control" value="@Model.Lead.TeamLeadSale" readonly /></div>
-                        <div class="form-group"><label>Metadata (string)</label>@Html.TextAreaFor(x => x.Lead.MetadataJson, new { @class = "form-control", rows = "5", placeholder = "metadata" })<small class="help-block">Có thể để trống; nếu nhập sẽ gửi dạng chuỗi.</small></div>
-                    </div></div>
-                    <div class="shb-submit-panel"><button type="submit" class="btn btn-primary btn-lg btn-block"><i class="fa fa-save"></i> @(Model.IsEdit ? "Lưu thay đổi" : "Lưu hồ sơ lead")</button><a class="btn btn-link btn-block" href="@Url.Action("Leads", "SHBFinance")">Hủy</a></div>
-                </div>
-            </div>
-        }
-    </div>
-</div>
-<script type="text/javascript">
-    (function () {
-        $('#province').on('change', function () {
-            var province = $(this).val(), district = $('#district');
-            district.empty().append($('<option/>').val('').text('-- Đang tải --'));
-            if (!province) { district.empty().append($('<option/>').val('').text('-- Chọn quận/huyện --')); return; }
-            $.getJSON('@Url.Action("GetDistricts", "SHBFinance")', { provinceCode: province }).done(function (result) {
-                district.empty().append($('<option/>').val('').text('-- Chọn quận/huyện --'));
-                $.each(result.data || [], function (_, item) { district.append($('<option/>').val(item.Code || item.code).text(item.Name || item.name)); });
-            }).fail(function () { district.empty().append($('<option/>').val('').text('-- Không tải được dữ liệu --')); });
-        });
-    })();
+<script>SetActiveMenu('@ViewBag.formindex', 2);</script>
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><span class="admin-eyebrow">SHB FINANCE / HỒ SƠ KHÁCH HÀNG</span><h1 class="shb-title">@(Model.IsEdit ? "Cập nhật lead" : "Tạo lead mới")</h1><p class="shb-subtitle">Điền thông tin khách hàng và nhu cầu vay. Các trường có dấu <span class="shb-required">*</span> là bắt buộc.</p></div><a href="@Url.Action("Leads")" class="btn btn-default">Danh sách lead</a></div>
+    @Html.ValidationSummary(false, "Vui lòng kiểm tra lại thông tin:", new { @class = "alert alert-danger" })
+    @using (Html.BeginForm(Model.IsEdit ? "EditLead" : "CreateLead", "SHBFinance", FormMethod.Post, new { id = "leadForm", @class = "shb-form" })) {
+        @Html.AntiForgeryToken()
+        @Html.HiddenFor(x => x.Lead.Id)
+        <section class="shb-card"><h2 class="shb-card-heading"><span>01 &nbsp; Thông tin khách hàng</span></h2><div class="shb-card-body"><div class="row">
+            <div class="col-md-6 form-group"><label for="Lead_FullName">Họ và tên <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.FullName, new { @class = "form-control", required = "required", maxlength = "250", placeholder = "Nguyễn Văn A", autocomplete = "name" })@Html.ValidationMessageFor(x => x.Lead.FullName)</div>
+            <div class="col-md-3 form-group"><label for="Lead_PhoneNumber">Số điện thoại <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.PhoneNumber, new { @class = "form-control", type = "tel", required = "required", maxlength = "12", pattern = "^(84|\\+84|0)(3[2-9]|5[2689]|7[06789]|8\\d|9\\d)\\d{7}$", placeholder = "09xxxxxxxx", autocomplete = "tel" })@Html.ValidationMessageFor(x => x.Lead.PhoneNumber)</div>
+            <div class="col-md-3 form-group"><label for="Lead_NationalId">CMND/CCCD</label>@Html.TextBoxFor(x => x.Lead.NationalId, new { @class = "form-control", maxlength = "12", inputmode = "numeric", pattern = "^([0-9]{9}|[0-9]{12})$", placeholder = "9 hoặc 12 chữ số" })@Html.ValidationMessageFor(x => x.Lead.NationalId)</div>
+            <div class="col-md-3 form-group"><label for="Lead_Sex">Giới tính</label>@Html.DropDownListFor(x => x.Lead.Sex, new SelectList(Model.SexOptions, "ItemCode", "ItemName"), "-- Chọn --", new { @class = "form-control" })@Html.ValidationMessageFor(x => x.Lead.Sex)</div>
+            <div class="col-md-3 form-group"><label for="Lead_DateOfBirth">Ngày sinh</label>@Html.TextBoxFor(x => x.Lead.DateOfBirth, new { @class = "form-control", type = "date", max = DateTime.UtcNow.AddHours(7).AddDays(-1).ToString("yyyy-MM-dd") })@Html.ValidationMessageFor(x => x.Lead.DateOfBirth)</div>
+            <div class="col-md-3 form-group"><label for="Lead_IssueDate">Ngày cấp giấy tờ</label>@Html.TextBoxFor(x => x.Lead.IssueDate, new { @class = "form-control", type = "date", max = today })@Html.ValidationMessageFor(x => x.Lead.IssueDate)</div>
+            <div class="col-md-3 form-group"><label for="Lead_IssuePlace">Nơi cấp giấy tờ</label>@Html.TextBoxFor(x => x.Lead.IssuePlace, new { @class = "form-control", maxlength = "250" })@Html.ValidationMessageFor(x => x.Lead.IssuePlace)</div>
+        </div></div></section>
+        <section class="shb-card"><h2 class="shb-card-heading"><span>02 &nbsp; Địa chỉ liên hệ</span></h2><div class="shb-card-body"><div class="row">
+            <div class="col-md-6 form-group"><label for="Lead_Address">Địa chỉ <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.Address, new { @class = "form-control", required = "required", maxlength = "1000", placeholder = "Số nhà, tên đường, phường/xã", autocomplete = "street-address" })@Html.ValidationMessageFor(x => x.Lead.Address)</div>
+            <div class="col-md-3 form-group"><label for="province">Tỉnh/thành <span class="shb-required">*</span></label><select id="province" name="Lead.Province" class="form-control" required><option value="">-- Chọn tỉnh/thành --</option>@foreach (var item in Model.Provinces) { <option value="@item.Code" selected="@(item.Code == Model.Lead.Province ? "selected" : null)">@item.Name</option> }</select>@Html.ValidationMessageFor(x => x.Lead.Province)</div>
+            <div class="col-md-3 form-group"><label for="district">Quận/huyện <span class="shb-required">*</span></label><select id="district" name="Lead.District" class="form-control" required><option value="">-- Chọn quận/huyện --</option>@foreach (var item in Model.Districts) { <option value="@item.Code" selected="@(item.Code == Model.Lead.District ? "selected" : null)">@item.Name</option> }</select>@Html.ValidationMessageFor(x => x.Lead.District)</div>
+        </div></div></section>
+        <div class="row"><div class="col-md-7"><section class="shb-card"><h2 class="shb-card-heading"><span>03 &nbsp; Nhu cầu vay</span></h2><div class="shb-card-body"><div class="row">
+            <div class="col-sm-6 form-group"><label for="Lead_LoanAmtPropose">Số tiền đề xuất (VNĐ) <span class="shb-required">*</span></label>@Html.TextBoxFor(x => x.Lead.LoanAmtPropose, "{0:0.##}", new { @class = "form-control", type = "number", required = "required", min = "0.01", max = "9999999999999999.99", step = "0.01" })@Html.ValidationMessageFor(x => x.Lead.LoanAmtPropose)</div>
+            <div class="col-sm-6 form-group"><label for="Lead_LoanTerm">Kỳ hạn (tháng)</label>@Html.TextBoxFor(x => x.Lead.LoanTerm, new { @class = "form-control", type = "number", min = "1", max = "2147483647", step = "1" })@Html.ValidationMessageFor(x => x.Lead.LoanTerm)</div>
+            <div class="col-sm-6 form-group"><label for="Lead_ProductCode">Sản phẩm <span class="shb-required">*</span></label>@Html.DropDownListFor(x => x.Lead.ProductCode, new SelectList(Model.ProductOptions, "ItemCode", "ItemName"), "-- Chọn sản phẩm --", new { @class = "form-control", required = "required" })@Html.ValidationMessageFor(x => x.Lead.ProductCode)</div>
+            <div class="col-sm-6 form-group"><label for="Lead_IncomeLevel">Mức thu nhập</label>@Html.DropDownListFor(x => x.Lead.IncomeLevel, new SelectList(Model.IncomeOptions, "ItemCode", "ItemName"), "-- Chọn --", new { @class = "form-control" })@Html.ValidationMessageFor(x => x.Lead.IncomeLevel)</div>
+            <div class="col-sm-6 form-group"><label for="Lead_TelcoCode">Nhà mạng</label>@Html.DropDownListFor(x => x.Lead.TelcoCode, new SelectList(Model.TelcoOptions, "ItemCode", "ItemName"), "-- Chọn --", new { @class = "form-control" })@Html.ValidationMessageFor(x => x.Lead.TelcoCode)</div>
+            <div class="col-sm-12 form-group"><label for="Lead_SaleNote">Ghi chú lead</label>@Html.TextAreaFor(x => x.Lead.SaleNote, new { @class = "form-control", rows = "3", maxlength = "1000", placeholder = "Nhu cầu và lưu ý khi liên hệ khách hàng..." })@Html.ValidationMessageFor(x => x.Lead.SaleNote)</div>
+        </div></div></section></div>
+        <div class="col-md-5"><section class="shb-card"><h2 class="shb-card-heading">04 &nbsp; Dải điểm tín dụng CIC</h2><div class="shb-card-body">
+            <label class="score-toggle"><input id="useScore" type="checkbox" checked="@(!string.IsNullOrWhiteSpace(Model.Lead.ScoreRange) ? "checked" : null)" /> Thêm dải điểm tín dụng (không bắt buộc)</label>
+            @Html.HiddenFor(x => x.Lead.ScoreRange)
+            <div id="scoreControls"><table class="table shb-table score-table"><thead><tr><th><label for="scoreMin">Điểm tối thiểu</label></th><th><label for="scoreMax">Điểm tối đa</label></th></tr></thead><tbody><tr><td><input id="scoreMin" type="number" class="form-control" min="0" max="999" step="1" value="500" /></td><td><input id="scoreMax" type="number" class="form-control" min="1" max="1000" step="1" value="600" /></td></tr></tbody></table>
+                <div class="score-sliders"><label for="scoreMinSlider">Kéo điểm tối thiểu</label><input id="scoreMinSlider" type="range" min="0" max="999" value="500" aria-label="Điểm tối thiểu" /><label for="scoreMaxSlider">Kéo điểm tối đa</label><input id="scoreMaxSlider" type="range" min="1" max="1000" value="600" aria-label="Điểm tối đa" /></div>
+                <div class="score-preview"><span>Khoảng điểm đã chọn</span><strong id="scorePreview">500-600</strong></div>
+                <small class="help-block">Kéo thanh hoặc nhập điểm trực tiếp. Điểm tối thiểu phải nhỏ hơn điểm tối đa.</small>
+            </div>@Html.ValidationMessageFor(x => x.Lead.ScoreRange)
+        </div></section></div></div>
+        <div class="admin-form-actions"><a class="btn btn-default" href="@Url.Action("Leads")">Hủy</a><button type="submit" class="btn btn-primary" id="saveLead"><i class="fa fa-save"></i> @(Model.IsEdit ? "Lưu thay đổi" : "Lưu lead")</button></div>
+    }
+</div></div>
+<script>
+(function () {
+    var parts = ($('#Lead_ScoreRange').val() || '').split('-'), districtRequest = 0;
+    if (parts.length === 2) { $('#scoreMin').val(parts[0]); $('#scoreMax').val(parts[1]); }
+    function score(origin) {
+        var enabled = $('#useScore').prop('checked'); $('#scoreControls').toggle(enabled).find('input').prop('disabled', !enabled);
+        var min = Number($('#scoreMin').val()), max = Number($('#scoreMax').val());
+        if (origin === 'minSlider') { min = Math.min(Number($('#scoreMinSlider').val()), max - 1); $('#scoreMin').val(min); }
+        if (origin === 'maxSlider') { max = Math.max(Number($('#scoreMaxSlider').val()), min + 1); $('#scoreMax').val(max); }
+        var valid = Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max <= 1000 && min < max && $('#scoreMin').val() !== '' && $('#scoreMax').val() !== '';
+        $('#scoreMin')[0].setCustomValidity(enabled && !valid ? 'Nhập hai điểm nguyên từ 0–1000, điểm tối thiểu nhỏ hơn điểm tối đa.' : '');
+        $('#scoreMinSlider').val(min); $('#scoreMaxSlider').val(max); $('#scorePreview').text(valid ? min + '-' + max : 'Khoảng điểm không hợp lệ'); $('#Lead_ScoreRange').val(enabled ? min + '-' + max : '');
+    }
+    $('#useScore,#scoreMin,#scoreMax').on('input change', function () { score(); }); $('#scoreMinSlider').on('input', function () { score('minSlider'); }); $('#scoreMaxSlider').on('input', function () { score('maxSlider'); }); score();
+    $('#Lead_DateOfBirth').on('change', function () { $('#Lead_IssueDate').attr('min', this.value); }).trigger('change');
+    $('#province').on('change', function () {
+        var province = this.value, district = $('#district'), id = ++districtRequest;
+        district.empty().append($('<option/>').val('').text(province ? 'Đang tải...' : '-- Chọn quận/huyện --')); $('#saveLead').prop('disabled', !!province);
+        if (!province) return;
+        $.getJSON('@Url.Action("GetDistricts")', { provinceCode: province }).done(function (r) {
+            if (id !== districtRequest) return; district.empty().append($('<option/>').val('').text('-- Chọn quận/huyện --'));
+            $.each(r.data || [], function (_, item) { district.append($('<option/>').val(item.Code).text(item.Name)); });
+        }).fail(function () { if (id === districtRequest) district.empty().append($('<option/>').val('').text('Không tải được, vui lòng chọn lại tỉnh/thành')); }).always(function () { if (id === districtRequest) $('#saveLead').prop('disabled', false); });
+    });
+    $('#leadForm').on('submit', function () { if (this.checkValidity()) $('#saveLead').prop('disabled', true); });
+})();
 </script>

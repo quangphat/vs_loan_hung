@@ -1,0 +1,12 @@
+@using System.Linq
+@using System.Globalization
+@model VS_LOAN.Core.Entity.Model.ShbFinanceReportModel
+<div class="row"><div class="col-md-5"><section class="shb-card"><h2 class="shb-card-heading">Phân bố trạng thái</h2><div class="shb-card-body">
+@foreach (var group in Model.StatusGroups) {
+    <div class="admin-bar-row"><span>@group.Name</span><div class="admin-bar"><span style="width:@((Model.Summary.Total == 0 ? 0 : group.Count * 100m / Model.Summary.Total).ToString("0.##", CultureInfo.InvariantCulture))%"></span></div><strong>@group.Count</strong></div>
+}
+@if (Model.StatusGroups.Count == 0) { <p class="shb-empty">Chưa có dữ liệu.</p> }
+</div></section></div><div class="col-md-7"><section class="shb-card"><h2 class="shb-card-heading">Hiệu quả theo nhân viên</h2><div class="table-responsive"><table class="table shb-table"><thead><tr><th>Nhân viên</th><th>Số lead</th><th>Đã duyệt / giải ngân</th><th>Tiền đề xuất (VNĐ)</th></tr></thead><tbody>
+@foreach (var group in Model.SaleGroups) { <tr><td>@group.Name</td><td>@group.Count</td><td>@group.Completed</td><td class="admin-amount">@group.ProposedAmount.ToString("N0")</td></tr> }
+@if (Model.SaleGroups.Count == 0) { <tr><td colspan="4" class="shb-empty text-center">Chưa có dữ liệu.</td></tr> }
+</tbody></table></div></section></div></div>

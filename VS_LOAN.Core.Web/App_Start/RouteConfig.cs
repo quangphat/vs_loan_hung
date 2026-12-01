@@ -15,6 +15,12 @@ namespace VS_LOAN.Core.Web
             //routes.map();
             routes.IgnoreRoute("{resource}.axd/{*pathInfo}");
             routes.MapRoute(
+                name: "SFinanceEntry",
+                url: "sfinance",
+                defaults: new { controller = "SFinance", action = "Index" },
+                namespaces: new[] { "VS_LOAN.Core.Web.Controllers" }
+            );
+            routes.MapRoute(
                 name: "Default",
                 url: "{controller}/{action}/{id}",
                 defaults: new { controller = "Employee", action = "Login", id = UrlParameter.Optional },

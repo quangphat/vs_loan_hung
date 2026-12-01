@@ -1,0 +1,72 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Web.Mvc;
+using System.Web.Routing;
+using VS_LOAN.Core.Web.Controllers;
+using VS_LOAN.Core.Web.Helpers;
+using VS_LOAN.Core.Web.Modules.SFinance;
+
+public static class SFinanceAccessTests
+{
+    private static int passed;
+    public static int Main(string[] args)
+    {
+        try {
+            var settings = new Settings();
+            var service = new SFinanceAccessService(settings);
+            var crm = new Uri("https://crm.example.test/sfinance");
+            Check(!service.Evaluate(crm,true).CanOpen,"Disabled flag blocks navigation");
+            settings.Value.Enabled=true;
+            Check(!service.Evaluate(crm,true).CanOpen,"Missing partner approval blocks navigation");
+            settings.Value.PartnerApprovalConfirmed=true;
+            Check(!service.Evaluate(crm,true).CanOpen,"Missing whitelist approval blocks navigation");
+            settings.Value.EgressWhitelistConfirmed=true;
+            settings.Value.AccessMode="Vpn";
+            settings.Value.PartnerLoginUrl="https://partner.example.test/login?returnUrl=%2Flist-all";
+            Check(!service.Evaluate(new Uri("http://localhost:5055/sfinance"),false).CanOpen,"HTTP cannot open the login channel");
+            settings.Value.RequireHttps=false;
+            Check(!service.Evaluate(crm,true).CanOpen,"Cannot disable HTTPS requirement");
+            settings.Value.RequireHttps=true;
+            var vpn=service.Evaluate(crm,true);
+            Check(vpn.CanOpen && vpn.Destination==settings.Value.PartnerLoginUrl,"Approved VPN opens only the configured login URL");
+            settings.Value.AccessMode="ReverseProxy";
+            settings.Value.GatewayOrigin="https://gateway.example.test/";
+            Check(!service.Evaluate(crm,true).CanOpen,"Unverified proxy compatibility blocks navigation");
+            settings.Value.ProxyCompatibilityConfirmed=true;
+            var gateway=service.Evaluate(crm,true);
+            Check(gateway.CanOpen && gateway.Destination=="https://gateway.example.test/login?returnUrl=%2Flist-all","Prepared gateway preserves the configured login path and encoded query");
+            settings.Value.PartnerLoginUrl="https://partner.example.test//attacker.example.test/login";
+            Check(new Uri(service.Evaluate(crm,true).Destination).Host=="gateway.example.test","A double-slash login path cannot replace the configured gateway host");
+            settings.Value.PartnerLoginUrl="https://partner.example.test/login?returnUrl=%2Flist-all";
+            foreach(var unsafeOrigin in new[] { "http://gateway.example.test/","https://crm.example.test:444/","https://partner.example.test/","https://user:secret@gateway.example.test/","https://gateway.example.test/proxy/","https://gateway.example.test/?url=bad","https://gateway.example.test/#fragment" }) {
+                settings.Value.GatewayOrigin=unsafeOrigin;
+                Check(!service.Evaluate(crm,true).CanOpen,"Invalid or nonisolated gateway blocked");
+            }
+            settings.Value.AccessMode="Other";
+            Check(!service.Evaluate(crm,true).CanOpen,"Unknown access mode fails closed");
+            settings.Throws=true;
+            Check(!service.Evaluate(crm,true).CanOpen,"Missing/malformed configuration fails closed");
+            var directory=Path.Combine(args[0],"VS_LOAN.Core.Web","App_Data","SFinance");
+            foreach(var environment in new[] { "Development","Production" }) {
+                var options=JsonSFinanceSettings.ReadFrom(directory,environment);
+                Check(!options.Enabled && !options.PartnerApprovalConfirmed && options.AccessMode=="Disabled","Checked-in environment remains disabled: "+environment);
+            }
+            var method=typeof(SFinanceController).GetMethod("Index");
+            Check(method.IsDefined(typeof(CheckPermission),true) && method.IsDefined(typeof(HttpGetAttribute),true),"Entry keeps existing CRM permission filter and accepts GET only");
+            var routes=new RouteCollection();
+            VS_LOAN.Core.Web.RouteConfig.RegisterRoutes(routes);
+            Check(routes["SFinanceEntry"] is Route && ((Route)routes["SFinanceEntry"]).Url=="sfinance","Only an exact entry route is reserved");
+            Check(((Route)routes["Default"]).Url=="{controller}/{action}/{id}","Existing CRM default route remains unchanged");
+            Console.WriteLine("PASS: "+passed+" SFinance CRM access checks.");
+            return 0;
+        } catch(Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void Check(bool condition,string message) { if(!condition) throw new Exception(message); passed++; }
+    private sealed class Settings : ISFinanceSettings
+    {
+        public SFinanceOptions Value=new SFinanceOptions();
+        public bool Throws;
+        public SFinanceOptions Read() { if(Throws) throw new IOException("Unavailable"); return Value; }
+    }
+}

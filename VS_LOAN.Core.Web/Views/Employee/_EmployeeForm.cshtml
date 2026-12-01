@@ -1,0 +1,80 @@
+@using VS_LOAN.Core.Entity.Employee
+@{
+    var employee = ViewBag.employee as Nhanvien ?? new Nhanvien { RoleId = 3, WorkDate = DateTime.UtcNow.AddHours(7).Date, EmploymentStatus = "WORKING" };
+    var editing = employee.ID > 0;
+    var avatar = string.IsNullOrEmpty(employee.AvatarUrl) ? Url.Content("~/Content/ace-master/assets/avatars/profile-pic.jpg") : employee.AvatarUrl;
+}
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><span class="admin-eyebrow">QUẢN LÝ NHÂN SỰ</span><h1 class="shb-title">@(editing ? "Cập nhật nhân viên" : "Thêm nhân viên")</h1><p class="shb-subtitle">Thông tin liên hệ, tài khoản và quá trình làm việc.</p></div><a class="btn btn-default" href="@Url.Action("Index")">Quay lại danh sách</a></div>
+    <div id="employeeMessage" class="alert" role="alert" hidden></div>
+    <form id="employeeForm" class="shb-form" action="@Url.Action(editing ? "Update" : "Create")" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()<input type="hidden" name="Id" value="@employee.ID" />
+        <div class="row"><div class="col-md-3"><section class="shb-card"><div class="shb-card-body avatar-panel">
+            <img id="avatarPreview" src="@avatar" alt="Ảnh đại diện nhân viên" class="employee-avatar" />
+            <label for="avatarFile">Ảnh đại diện</label><input id="avatarFile" name="avatarFile" type="file" accept="image/png,image/jpeg,image/gif" class="form-control" />
+            <p class="help-block">Không bắt buộc. PNG, JPG, GIF; tối đa 2 MB.</p>
+            @if (editing) { <label><input type="checkbox" name="RemoveAvatar" value="true" id="removeAvatar" /> Xóa ảnh hiện tại</label> }
+        </div></section></div><div class="col-md-9">
+            <section class="shb-card"><h2 class="shb-card-heading">Thông tin nhân viên</h2><div class="shb-card-body"><div class="row">
+                <div class="col-sm-6 form-group"><label for="fullName">Họ và tên <span class="shb-required">*</span></label><input id="fullName" name="FullName" class="form-control" value="@employee.Ho_Ten" required maxlength="100" autocomplete="name" /></div>
+                <div class="col-sm-6 form-group"><label for="employeeCode">Mã nhân viên <span class="shb-required">*</span></label><input id="employeeCode" name="Code" class="form-control" value="@employee.Ma" required maxlength="50" readonly="@(editing ? "readonly" : null)" /></div>
+                <div class="col-sm-6 form-group"><label for="email">Email</label><input id="email" name="Email" type="email" class="form-control" value="@employee.Email" maxlength="50" autocomplete="email" /></div>
+                <div class="col-sm-6 form-group"><label for="phone">Số điện thoại</label><input id="phone" name="Phone" type="tel" class="form-control" value="@employee.Dien_Thoai" maxlength="12" pattern="(0[0-9]{9}|\+84[0-9]{9}|84[0-9]{9})" autocomplete="tel" /></div>
+            </div></div></section>
+            <section class="shb-card"><h2 class="shb-card-heading">Thông tin đối tác SHB Finance</h2><div class="shb-card-body">
+                <p class="help-block">Thông tin của nhân viên tạo lead được dùng khi gửi sang SHB Finance. Cần điền đủ trước khi đẩy lead.</p>
+                <div class="row">
+                    <div class="col-sm-6 form-group"><label for="shbSaleMobile">saleMobile — Điện thoại sale</label><input id="shbSaleMobile" type="tel" class="form-control" value="@employee.Dien_Thoai" readonly aria-describedby="shbMobileHelp" /><small id="shbMobileHelp" class="help-block">Đồng bộ từ số điện thoại nhân viên ở trên.</small></div>
+                    <div class="col-sm-6 form-group"><label for="shbSaleUser">saleUser — Tài khoản đối tác</label><input id="shbSaleUser" name="ShbSaleUser" class="form-control" value="@employee.ShbSaleUser" maxlength="150" autocomplete="off" /></div>
+                    <div class="col-sm-6 form-group"><label for="shbSaleCode">saleCode — Mã sale đối tác</label><input id="shbSaleCode" name="ShbSaleCode" class="form-control" value="@employee.ShbSaleCode" maxlength="100" autocomplete="off" /></div>
+                    <div class="col-sm-6 form-group"><label for="shbSaleName">saleName — Tên sale đối tác</label><input id="shbSaleName" name="ShbSaleName" class="form-control" value="@employee.ShbSaleName" maxlength="250" autocomplete="off" /></div>
+                </div>
+            </div></section>
+            <section class="shb-card"><h2 class="shb-card-heading">Tài khoản truy cập</h2><div class="shb-card-body"><div class="row">
+                <div class="col-sm-6 form-group"><label for="userName">Tên đăng nhập</label><input id="userName" class="form-control" value="@employee.Ten_Dang_Nhap" readonly aria-describedby="usernameHelp" /><small id="usernameHelp" class="help-block">@(editing ? "Tên đăng nhập được giữ nguyên khi đổi họ tên." : "Tự tạo từ họ tên, ví dụ NghiaNT. Hệ thống kiểm tra trùng lần nữa khi lưu.")</small></div>
+                <div class="col-sm-6 form-group"><label for="roleId">Vai trò trên trang</label><select id="roleId" name="RoleId" class="form-control"><option value="3" selected="@(employee.RoleId == 3 ? "selected" : null)">Sale</option><option value="2" selected="@(employee.RoleId == 2 ? "selected" : null)">Quản lý</option><option value="1" selected="@(employee.RoleId == 1 ? "selected" : null)">Admin</option></select></div>
+                @if (!editing) {
+                    <div class="col-sm-6 form-group"><label for="password">Mật khẩu <span class="shb-required">*</span></label><input id="password" name="Password" type="password" class="form-control" required minlength="5" autocomplete="new-password" /></div>
+                    <div class="col-sm-6 form-group"><label for="passwordConfirm">Xác nhận mật khẩu <span class="shb-required">*</span></label><input id="passwordConfirm" name="PasswordConfirm" type="password" class="form-control" required minlength="5" autocomplete="new-password" /></div>
+                }
+            </div></div></section>
+            <section class="shb-card"><h2 class="shb-card-heading">Quá trình làm việc</h2><div class="shb-card-body"><div class="row">
+                <div class="col-sm-4 form-group"><label for="workDate">Ngày vào làm <span class="shb-required">*</span></label><input id="workDate" name="WorkDate" type="date" class="form-control" value="@(employee.WorkDate.HasValue ? employee.WorkDate.Value.ToString("yyyy-MM-dd") : "")" required /></div>
+                <div class="col-sm-4 form-group"><label for="employmentStatus">Trạng thái làm việc</label><select id="employmentStatus" name="EmploymentStatus" class="form-control"><option value="WORKING" selected="@(employee.EmploymentStatus == "WORKING" ? "selected" : null)">Đang làm việc</option><option value="ON_LEAVE" selected="@(employee.EmploymentStatus == "ON_LEAVE" ? "selected" : null)">Tạm nghỉ</option><option value="LEFT" selected="@(employee.EmploymentStatus == "LEFT" ? "selected" : null)">Đã nghỉ việc</option></select></div>
+                <div class="col-sm-4 form-group"><label for="leaveDate">Ngày nghỉ việc</label><input id="leaveDate" name="LeaveDate" type="date" class="form-control" value="@(employee.LeaveDate.HasValue ? employee.LeaveDate.Value.ToString("yyyy-MM-dd") : "")" /></div>
+            </div></div></section>
+            <div class="admin-form-actions"><a class="btn btn-default" href="@Url.Action("Index")">Hủy</a><button type="submit" class="btn btn-primary" id="saveEmployee"><i class="fa fa-save"></i> Lưu nhân viên</button></div>
+        </div></div>
+    </form>
+    @if (editing) {
+        <section class="shb-card"><h2 class="shb-card-heading">Quản lý tài khoản</h2><div class="shb-card-body">
+            <form id="resetPasswordForm" class="shb-filter-bar">@Html.AntiForgeryToken()<input type="hidden" name="Id" value="@employee.ID" /><div class="form-group"><label for="resetPassword">Mật khẩu mới</label><input id="resetPassword" type="password" name="Password" class="form-control" required minlength="5" autocomplete="new-password" /></div><div class="form-group"><label for="resetConfirm">Xác nhận</label><input id="resetConfirm" type="password" name="Confirm" class="form-control" required minlength="5" autocomplete="new-password" /></div><button class="btn btn-default" type="submit">Đổi mật khẩu</button><button class="btn btn-danger" id="deleteEmployee" type="button">Xóa nhân viên</button></form>
+        </div></section>
+    }
+</div></div>
+<script>
+(function () {
+    var editing = @(editing ? "true" : "false"), timer, requestId = 0;
+    $('#phone').on('input change', function () { $('#shbSaleMobile').val(this.value); });
+    function message(text, ok) { $('#employeeMessage').prop('hidden', false).attr('class', 'alert ' + (ok ? 'alert-success' : 'alert-danger')).text(text); window.scrollTo(0, 0); }
+    function syncDates() { var left = $('#employmentStatus').val() === 'LEFT'; $('#leaveDate').prop('required', left).prop('disabled', !left).attr('min', $('#workDate').val()); if (!left) $('#leaveDate').val(''); }
+    $('#employmentStatus,#workDate').on('change', syncDates); syncDates();
+    if (!editing) $('#fullName').on('input', function () {
+        clearTimeout(timer); var name = this.value, id = ++requestId;
+        timer = setTimeout(function () { $.getJSON('@Url.Action("SuggestUserName")', { fullName: name }).done(function (r) { if (id === requestId && r.success) $('#userName').val(r.data); }); }, 300);
+    });
+    $('#avatarFile').on('change', function () {
+        var file = this.files[0]; if (!file) return;
+        if (file.size > 2097152 || !/^image\/(png|jpeg|gif)$/.test(file.type)) { message('Chọn ảnh PNG, JPG, GIF tối đa 2 MB.', false); this.value = ''; return; }
+        $('#removeAvatar').prop('checked', false); var reader = new FileReader(); reader.onload = function (e) { $('#avatarPreview').attr('src', e.target.result); }; reader.readAsDataURL(file);
+    });
+    $('#employeeForm').on('submit', function (e) {
+        e.preventDefault(); var form = this; $('#saveEmployee').prop('disabled', true);
+        $.ajax({ url: form.action, type: 'POST', data: new FormData(form), processData: false, contentType: false }).done(function (r) {
+            message(r.code, r.success); if (r.success) window.location.href = '@Url.Action("Index")';
+        }).fail(function () { message('Không lưu được dữ liệu. Vui lòng thử lại.', false); }).always(function () { $('#saveEmployee').prop('disabled', false); });
+    });
+    $('#resetPasswordForm').on('submit', function (e) { e.preventDefault(); $.post('@Url.Action("ResetPassword")', $(this).serialize()).done(function (r) { message(r.code, r.success); }).fail(function () { message('Không đổi được mật khẩu.', false); }); });
+    $('#deleteEmployee').on('click', function () { if (!window.confirm('Xóa nhân viên này?')) return; $.post('@Url.Action("Delete")', { Id: @employee.ID, __RequestVerificationToken: $('#employeeForm input[name="__RequestVerificationToken"]').val() }).done(function (r) { if (r.success) window.location.href = '@Url.Action("Index")'; else message(r.code, false); }).fail(function () { message('Không xóa được nhân viên.', false); }); });
+})();
+</script>

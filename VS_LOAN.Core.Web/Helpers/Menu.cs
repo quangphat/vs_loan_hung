@@ -123,23 +123,22 @@ namespace VS_LOAN.Core.Web.Helpers
         {
             List<SiteMenuItem> _siteMenu = new List<SiteMenuItem>{
                     new SiteMenuItem(Resources.Global.Menu_TC,"menu-icon home",IndexMenu.M_0,"#",new int[] { (int)QuyenIndex.Public }),
-                        new SiteMenuItem("Giới thiệu","",IndexMenu.M_0_1,ControllerRoles.Roles["home_about"]._href,new int[] { (int)QuyenIndex.Public }),
+                        new SiteMenuItem("Tổng quan SHB Finance","",IndexMenu.M_0_1,ControllerRoles.Roles["home_about"]._href,new int[] { (int)QuyenIndex.Public }),
                         //new SiteMenuItem("Hướng dẫn sử dụng","",IndexMenu.M_0_2,"#",new int[] { (int)QuyenIndex.Public }),
                         new SiteMenuItem("Phiên bản","",IndexMenu.M_0_2,ControllerRoles.Roles["home_version"]._href,new int[] { (int)QuyenIndex.Public }),
-                    new SiteMenuItem("Công ty","menu-icon company",IndexMenu.M_8,"#",new int[] { }),
-                        new SiteMenuItem("Tạo mới","", IndexMenu.M_8_1,ControllerRoles.Roles["company_addnew"]._href, ControllerRoles.Roles["company_addnew"]._mangChucNang), // 1.3     
-                        new SiteMenuItem("Danh sách","", IndexMenu.M_8_2,ControllerRoles.Roles["company_list"]._href, ControllerRoles.Roles["company_list"]._mangChucNang), // 1.2  
             };
             var shbMenu = new List<SiteMenuItem>
             {
                 new SiteMenuItem("SHB Finance", "menu-icon fa fa-exchange", IndexMenu.M_14, "#", new int[] { }),
                 new SiteMenuItem("Danh sách lead", "", IndexMenu.M_14_1, ControllerRoles.Roles["shb_leads"]._href, ControllerRoles.Roles["shb_leads"]._mangChucNang),
                 new SiteMenuItem("Nhập lead", "", IndexMenu.M_14_2, ControllerRoles.Roles["shb_createlead"]._href, ControllerRoles.Roles["shb_createlead"]._mangChucNang),
+                new SiteMenuItem("Báo cáo", "", "14_8", "SHBFinance/Reports", new[] { (int)QuyenIndex.Public }),
                 new SiteMenuItem("Nhật ký API", "", IndexMenu.M_14_6, ControllerRoles.Roles["shb_apilogs"]._href, ControllerRoles.Roles["shb_apilogs"]._mangChucNang),
                 new SiteMenuItem("Thông báo", "", IndexMenu.M_14_7, ControllerRoles.Roles["shb_notifications"]._href, ControllerRoles.Roles["shb_notifications"]._mangChucNang)
             };
             if (GlobalData.User.UserType == (int)UserTypeEnum.Admin)
             {
+                _siteMenu.Insert(3, new SiteMenuItem("Quản trị giao diện", "", "0_4", "Home/Branding", new[] { (int)QuyenIndex.Public }));
                 shbMenu.Add(new SiteMenuItem("Cấu hình kết nối", "", IndexMenu.M_14_3, ControllerRoles.Roles["shb_settings"]._href, ControllerRoles.Roles["shb_settings"]._mangChucNang));
                 shbMenu.Add(new SiteMenuItem("Đồng bộ địa bàn", "", IndexMenu.M_14_4, ControllerRoles.Roles["shb_locations"]._href, ControllerRoles.Roles["shb_locations"]._mangChucNang));
             }
@@ -158,6 +157,7 @@ namespace VS_LOAN.Core.Web.Helpers
             var isAdmin = GlobalData.User.UserType == (int)UserTypeEnum.Admin ? true : false;
             if (isAdmin)
             {
+                siteMenuAdmin.Add(new SiteMenuItem("Danh sách nhân viên", "", "6_2", "Employee/Index", new[] { (int)QuyenIndex.Public }));
                 _siteMenu = _siteMenu.Concat(siteMenuAdmin).ToList();
             }
             return GenerateMenu(_siteMenu);

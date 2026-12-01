@@ -3,6 +3,73 @@ using System.Collections.Generic;
 
 namespace VS_LOAN.Core.Entity.Model
 {
+    public class ShbFinanceReportFilter
+    {
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
+        public string FreeText { get; set; }
+        public string Status { get; set; }
+        public int? OwnerUserId { get; set; }
+        public string ProductCode { get; set; }
+        public int Page { get; set; } = 1;
+    }
+
+    public class ShbFinanceSummary
+    {
+        public int Total { get; set; }
+        public int Draft { get; set; }
+        public int Processing { get; set; }
+        public int Completed { get; set; }
+        public int Failed { get; set; }
+        public decimal ProposedAmount { get; set; }
+    }
+
+    public class ShbFinanceReportGroup
+    {
+        public string Name { get; set; }
+        public int Count { get; set; }
+        public int Completed { get; set; }
+        public decimal ProposedAmount { get; set; }
+    }
+
+    public class ShbFinanceReportModel
+    {
+        public ShbFinanceReportFilter Filter { get; set; } = new ShbFinanceReportFilter();
+        public ShbFinanceSummary Summary { get; set; } = new ShbFinanceSummary();
+        public List<ShbFinanceLeadRecord> Leads { get; set; } = new List<ShbFinanceLeadRecord>();
+        public List<ShbFinanceReportGroup> StatusGroups { get; set; } = new List<ShbFinanceReportGroup>();
+        public List<ShbFinanceReportGroup> SaleGroups { get; set; } = new List<ShbFinanceReportGroup>();
+        public List<ShbFinanceReportGroup> DailyGroups { get; set; } = new List<ShbFinanceReportGroup>();
+        public List<ShbFinanceReportGroup> ProductGroups { get; set; } = new List<ShbFinanceReportGroup>();
+        public List<VS_LOAN.Core.Entity.OptionSimple> Owners { get; set; } = new List<VS_LOAN.Core.Entity.OptionSimple>();
+        public int TotalPages { get { return Math.Max(1, (Summary.Total + 9) / 10); } }
+    }
+
+    public class ShbFinanceActivity
+    {
+        public int Id { get; set; }
+        public int LeadId { get; set; }
+        public string LeadCode { get; set; }
+        public string FullName { get; set; }
+        public string Status { get; set; }
+        public string Note { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public string CreatedByName { get; set; }
+    }
+
+    public class ShbFinanceDashboardModel
+    {
+        public ShbFinanceReportModel Overview { get; set; } = new ShbFinanceReportModel();
+        public List<ShbFinanceActivity> Notes { get; set; } = new List<ShbFinanceActivity>();
+        public List<ShbFinanceApiLogRecord> Logs { get; set; } = new List<ShbFinanceApiLogRecord>();
+        public int NotePage { get; set; } = 1;
+        public int LogPage { get; set; } = 1;
+        public int NoteTotal { get; set; }
+        public int LogTotal { get; set; }
+        public int NotePages { get { return Math.Max(1, (NoteTotal + 9) / 10); } }
+        public int LogPages { get { return Math.Max(1, (LogTotal + 9) / 10); } }
+    }
+
     /// <summary>
     /// Bản ghi lead nội bộ. Các tên thuộc tính bám theo payload sendtql để việc mapping không bị lệch field.
     /// </summary>

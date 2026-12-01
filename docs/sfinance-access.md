@@ -1,0 +1,321 @@
+# Truy cập SFinance từ CRM — thiết kế, mã chuẩn bị và vận hành
+
+Ngày đánh giá: 01/12/2026. **Đối tác chưa xác nhận cho phép truy cập qua reverse proxy/VPN và chưa xác nhận whitelist. Người dùng yêu cầu chỉ chuẩn bị phương án. Tất cả feature flag và cờ xác nhận tiếp tục là `false`.** Không có phiên đăng nhập SFinance, không thay đổi IIS Production, không kích hoạt proxy.
+
+## 1. Kết luận kiến trúc và kế hoạch
+
+Source hiện tại là **ASP.NET MVC 5.2.7 / .NET Framework 4.8 / System.Web**, không phải ASP.NET Core. Điều này thể hiện tại `VS_LOAN.Core.Web.csproj`, `packages.config`, `Global.asax.cs`, `Web.config` và các project phụ thuộc. Không thêm YARP trực tiếp vào ứng dụng này, không chuyển framework CRM chỉ để có chức năng truy cập đối tác.
+
+Các lớp hiện có:
+
+| Thành phần | Vai trò / ảnh hưởng tới thiết kế |
+|---|---|
+| `VS_LOAN.Core.Web` | MVC controller/view, Web API, route, bundle; chạy IIS/IIS Express; startup bằng `Global.asax` |
+| `VS_LOAN.Core.Entity`, `VS_LOAN.Core.Utility` | Entity/model, quyền và tiện ích dùng chung |
+| `VS_LOAN.Core.Business`, `VS_LOAN.Core.Repository`, `VS_LOAN.Core.Nhibernate` | Nghiệp vụ, SQL/stored procedure và truy cập dữ liệu; module SFinance mới không gọi các lớp này |
+| Các project dịch vụ HTTP/F88/MCredit | Tích hợp nghiệp vụ hiện có; không tái sử dụng phiên/API của các dịch vụ này cho website SFinance |
+| `App_Start/UnityMvcActivator.cs`, `UnityConfig.cs` | Unity MVC dependency resolver đang dùng; đăng ký hai interface của module tại đây |
+| `Helpers/CheckPermission` và `GlobalData.User` | Quyền CRM dựa trên session hiện có; giữ nguyên filter và luồng đăng nhập hiện tại |
+| `RouteConfig.cs` | Thêm route chính xác `sfinance` trước route mặc định; không thêm catch-all vào CRM |
+
+`Web.config` có thiết lập Windows authentication nhưng ứng dụng còn có login/session và forms cookie riêng. Vì vậy không thay bằng một cấu hình ASP.NET Core authentication hoặc `[Authorize]` mới. Không thay global CORS, session, login, SQL schema hoặc luồng đẩy lead đang có. CRM không có `Program.cs`; `Program.cs` bàn giao thuộc **gateway độc lập**.
+
+Kế hoạch đã áp dụng:
+
+1. Xác minh framework, startup, DI, route và quyền trước khi sửa.
+2. Kiểm tra egress/TLS bằng một GET không đăng nhập; không tìm cách vượt phản hồi 403.
+3. Tạo module điểm vào `/sfinance` trong CRM, cấu hình JSON riêng và mặc định tắt.
+4. Chuẩn bị gateway ASP.NET Core/YARP ở hostname riêng, có kiểm soát mạng và chặn khi thiếu điều kiện; không gắn vào pipeline CRM.
+5. Build, kiểm thử bằng dữ liệu giả lập, bàn giao hướng dẫn HTTPS/IIS/kiểm thử/rollback. Chỉ quyết định phương án vận hành sau khi có sự cho phép và bằng chứng tương thích.
+
+## 2. Lựa chọn VPN, YARP và IIS ARR
+
+| Phương án | Ưu điểm | Điều kiện / giới hạn | Kết luận |
+|---|---|---|---|
+| VPN có tuyến và SNAT qua egress được whitelist | Browser dùng domain thật, giữ origin, TLS, cookie, URL, CSP/CORS/CSRF và các chức năng website | Đối tác cho phép; quản lý người dùng VPN, route cả các domain/API được phép, DNS, NAT và IP public cố định | Ưu tiên nếu mục tiêu quan trọng nhất là giao diện/chức năng nguyên bản |
+| YARP chạy ứng dụng ASP.NET Core riêng | DI, streaming, kiểm soát header/cookie, bảo trì bằng C#; tách khỏi CRM 4.8 | Phải được phép reverse proxy; cần hostname HTTPS riêng, mạng riêng/IP allowlist và kiểm thử thực tế; không bảo đảm tương thích tuyệt đối | Phương án reverse proxy ưu tiên có điều kiện; source chuẩn bị trong `SFinance.Gateway` |
+| IIS ARR + URL Rewrite | Có thể vận hành bằng IIS, không cần nhúng thư viện vào CRM | Vẫn gặp giới hạn origin, absolute URL, cookie, CSRF, CSP và cần sự cho phép; outbound rewrite HTML không sửa được mọi JS/fetch/WebSocket | Không triển khai song song ARR để thử ép website hoạt động; chỉ xem xét nếu tiêu chuẩn hạ tầng yêu cầu |
+
+Một VPN chỉ cài trên server không tự đổi IP đầu ra của browser người dùng. Cần VPN client hoặc mạng nội bộ định tuyến browser tới đích qua gateway/NAT đã được phép. Link CRM lúc đó chỉ mở URL thật của SFinance.
+
+Không phục vụ HTML/JavaScript đối tác tại `crm.vietstargroup.vn/sfinance/*`: cùng origin cho phép JavaScript đối tác truy cập storage và gọi endpoint CRM bằng credential của browser. Lọc cookie ở server không loại bỏ quyền cùng origin đó. Các URL gốc `/login`, `/api`, `/assets` còn có thể rơi vào route CRM. Khác cổng trên cùng hostname không cô lập cookie.
+
+Vì vậy yêu cầu `/sfinance` được đáp ứng dưới dạng **điểm vào có kiểm tra quyền**, sau đó redirect tới domain thật qua VPN hoặc tới root của hostname gateway riêng. Nếu bắt buộc thanh địa chỉ luôn giữ `/sfinance` và không chấp nhận đổi origin, chưa có giải pháp tổng quát đáp ứng đồng thời bảo mật và giữ nguyên toàn bộ website; cần trao đổi lại với đối tác.
+
+```mermaid
+flowchart LR
+  B[Browser] -->|CRM login hiện có| C[CRM /sfinance]
+  C -->|VPN: redirect HTTPS| P[Domain thật SFinance]
+  C -->|YARP: redirect HTTPS| G[Hostname gateway riêng]
+  B -->|Chỉ qua mạng được phép| G
+  G -->|HTTPS; egress được whitelist| P
+```
+
+Không có SSO, đồng bộ tài khoản hay API nghiệp vụ trong module. Đăng nhập CRM không cấp quyền truy cập trực tiếp gateway: gateway có ranh giới mạng độc lập. Không chia sẻ cookie đăng nhập CRM để làm SSO.
+
+## 3. Kết quả kiểm tra kết nối
+
+Chạy `tools/sfinance/Test-SFinanceConnectivity.ps1` từ máy workspace, lúc `2026-11-30T23:17:21Z` (06:17 ngày 01/12/2026 giờ Việt Nam):
+
+| Kiểm tra | Kết quả |
+|---|---|
+| IP public đầu ra quan sát được | `115.79.5.244` |
+| DNS đối tác | `104.18.5.237`, `104.18.4.237` |
+| GET login, không Cookie/Authorization, không theo redirect | HTTP **403** |
+| Kiểm tra chứng thư TLS mặc định | Thành công |
+| Header quan sát trên trang 403 | `X-Frame-Options: SAMEORIGIN`, HSTS `max-age=2592000; includeSubDomains`; tên cookie `__cf_bm` |
+
+Báo cáo tại `.verification/sfinance-connectivity.json` không chứa giá trị cookie, password hay token. Script không đọc body, không lưu cookie jar. Kết quả **không chứng minh whitelist**, không kết luận được nguyên nhân 403 là IP/WAF/chính sách khác, không phản ánh được header của website sau đăng nhập. Không dùng iframe để xử lý trường hợp này.
+
+IP trên chưa được xác minh là IP Production IIS. Sau khi được phép, chạy cùng script trên **đúng máy/IIS egress**, cùng tuyến DNS/NAT/proxy thực tế và đối chiếu với phía đối tác. Script dùng kết nối trực tiếp; nếu hạ tầng bắt buộc outbound proxy, kết quả phải được kiểm tra lại theo tuyến đó. Chưa kiểm tra egress IPv6 hoặc các API/CDN/domain phụ sau đăng nhập.
+
+Đọc cấu hình IIS trên máy đang làm việc ghi nhận site `smbfinace` chỉ có binding `http *:80:`; không thấy binding HTTPS trong danh sách site này. Chưa đối chiếu DNS/load balancer để khẳng định đây là site đang phục vụ `crm.vietstargroup.vn`. Không sửa binding hoặc chứng thư. HTTPS Production vẫn là điều kiện chưa hoàn thành.
+
+## 4. Phạm vi tương thích và giới hạn
+
+| Hạng mục | Mã chuẩn bị / việc cần kiểm chứng |
+|---|---|
+| GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE | YARP giữ phương thức, query và body; test fake transport bao phủ các verb. CONNECT/TRACE bị chặn; đích không lấy từ URL người dùng |
+| Query string và body | Không parse/serialize lại form/JSON/binary. Giữ encoding và query lặp; không ghi log; xác minh thêm với form multipart thực tế |
+| Cookie/session | Không dùng CookieContainer; cookie do browser của từng người giữ. Chỉ chuyển tên cookie đã review; chặn tên CRM; cookie Domain được phép đổi thành host-only của gateway; giữ Path/Secure/HttpOnly/SameSite/Expires/MaxAge |
+| JWT / Authorization | Mặc định từ chối Authorization. Chỉ cho Bearer của đối tác sau review bằng `ForwardPartnerBearerToken`; không chấp nhận Basic/NTLM/Negotiate/Digest. Không đủ cơ sở để bật cờ này hiện nay |
+| Login/logout | Độc lập CRM. Gateway không có kho account/session; redirect upstream chính xác được đổi sang gateway; logout phải xóa đúng cookie/path và vô hiệu phiên tại đối tác |
+| Redirect | Relative URL thông thường giữ nguyên; absolute/network-path URL chỉ đổi khi đúng upstream origin. Chặn redirect origin khác hoặc backslash mơ hồ; luồng đăng nhập đa domain cần đánh giá riêng |
+| JS, CSS, ảnh, font, tài nguyên gốc | Root-relative hoạt động tại root hostname gateway; content trả về dạng stream. Không sửa nội dung HTML/JS hoặc inject script |
+| Absolute URL | URL domain đối tác trong HTML/JS/CSS/service worker vẫn đi thẳng tới đối tác; có thể bị whitelist/CORS chặn. Đây là điều kiện loại phương án proxy nếu không thể xử lý bằng cấu hình được đối tác cho phép |
+| AJAX/fetch/XHR/API | Đường dẫn cùng origin có thể đi qua gateway; domain API khác chưa được hỗ trợ. Không mở một proxy đích tùy ý để giải quyết |
+| WebSocket/SignalR | YARP hỗ trợ nâng cấp kết nối; chuẩn bị header cần thiết. Phải bật IIS WebSocket Protocol, kiểm tra transport/fallback, Origin, idle timeout và từng Hub thực tế |
+| Upload | Streaming, mặc định tối đa 50 MiB; IIS và app cùng giới hạn. Test request body binary chưa thay thế được upload multipart thật/AV/temp-file policy của IIS |
+| Download | Streaming, không cache ứng dụng; giữ Content-Disposition, Range, Content-Range. Cần kiểm tra hash, resume, tên file Unicode, file lớn và ngắt kết nối |
+| CORS | Không mở wildcard ở gateway, không sửa header để ép browser chấp nhận. CORS của CRM hiện có không được kế thừa sang site riêng |
+| CSP/X-Frame-Options | Giữ header đối tác; không gỡ để nhúng iframe. CSP có origin tuyệt đối có thể chặn API/script ở origin gateway |
+| CSRF / Origin / Referer | Gateway kiểm tra Origin/Referer cùng public origin khi có; không tin `Origin: null`, không sửa Origin/Referer thành đối tác để vượt CSRF. Đối tác có thể từ chối origin gateway, khi đó cần VPN hoặc hỗ trợ chính thức |
+| HTTPS/TLS | Cả browser→CRM, browser→gateway và gateway→đối tác phải hợp lệ. Không callback bỏ kiểm tra certificate, không `curl -k`, không tắt TLS validation |
+| Timeout/lỗi | Connect timeout 15 giây, activity timeout mặc định 120 giây (10–600); activity timeout là khoảng không hoạt động, không phải thời lượng tối đa toàn phiên. Lỗi trả chung 502/504; không retry POST tự động |
+| Phiên nhiều người dùng | Không dùng cookie jar/session chung. Test fake hai browser khác cookie; phải kiểm tra thực tế bằng hai browser profile và hai account được phép |
+| Credential CRM | Gateway hostname riêng, allowlist cookie/header, chặn các tên session/auth/remember-cookie CRM đã biết. Kiểm tra thêm cookie Domain và custom auth hiện có trước khi triển khai |
+
+Cookie đối tác có cùng tên với cookie CRM, cookie không Secure, cookie Domain chưa duyệt hoặc luồng cross-domain có thể khiến gateway từ chối. Danh sách mặc định rỗng là chủ ý: không đoán tên cookie/token cần chuyển. Không sửa tên cookie vì JS đối tác có thể đọc chúng.
+
+“Không lưu password/cookie/token tại CRM” ở đây là không lưu vào database, session, cache, file hay cookie jar dùng chung và không ghi log. Reverse proxy giải mã TLS nên **bắt buộc xử lý credential tạm thời trong bộ nhớ request**; browser vẫn cần giữ cookie/token của phiên SFinance. Nếu yêu cầu cấm cả xử lý tạm thời tại ứng dụng trung gian, chọn VPN tầng mạng; reverse proxy HTTPS không đáp ứng được.
+
+Gateway cũng có thể gặp CAPTCHA/WAF, device fingerprint, WebAuthn, hardcode origin, signed callback URL hoặc service worker scope không tương thích. Không giả lập/bỏ các kiểm soát này. Chuyển sang VPN hoặc yêu cầu đối tác cung cấp phương thức truy cập được hỗ trợ.
+
+## 5. Mã nguồn và NuGet
+
+| File | Nội dung |
+|---|---|
+| `VS_LOAN.Core.Web/Modules/SFinance/SFinanceAccess.cs` | Options, interface/settings JSON, service quyết định và chặn theo điều kiện |
+| `VS_LOAN.Core.Web/Controllers/SFinanceController.cs` | GET có `CheckPermission` hiện có, 503 khi tắt, no-store và redirect cấu hình cố định khi đủ điều kiện |
+| `VS_LOAN.Core.Web/Views/SFinance/Index.cshtml` | Trang trạng thái bằng layout CRM |
+| `VS_LOAN.Core.Web/App_Data/SFinance/appsettings*.json` | Cấu hình base, Development, Production mặc định tắt; App_Data không phục vụ trực tiếp |
+| `VS_LOAN.Core.Web/App_Start/UnityConfig.cs` | Đăng ký `ISFinanceSettings`, `ISFinanceAccessService` |
+| `VS_LOAN.Core.Web/App_Start/RouteConfig.cs` | Route chính xác `/sfinance` |
+| `VS_LOAN.Core.Web/VS_LOAN.Core.Web.csproj` | Bao gồm source/view/config mới khi build/publish |
+| `SFinance.Gateway/SFinance.Gateway.csproj`, `global.json` | Project ASP.NET Core `net10.0` độc lập, SDK ổn định .NET 10 |
+| `SFinance.Gateway/Program.cs` | DI/IHttpForwarder, transport không lưu cookie, logging tối thiểu, middleware chặn rồi mới forwarding |
+| `SFinance.Gateway/GatewayOptions.cs`, `GatewayPolicy.cs` | Feature flag, xác nhận, HTTPS/Host/CIDR/Origin/verb/body/auth policy |
+| `SFinance.Gateway/SafePartnerTransformer.cs` | Lọc header/cookie, kiểm tra và đổi redirect/cookie Domain có giới hạn |
+| `SFinance.Gateway/appsettings*.json`, `web.config` | Môi trường riêng, IIS ANCM in-process, giới hạn upload, stdout log tắt |
+| `tests/SFinanceAccessTests.cs`, `run-sfinance-access-tests.ps1` | Kiểm thử module CRM |
+| `tests/SFinance.Gateway.Tests/` | Console test .NET 10, synthetic context và real YARP với fake HTTP transport; không gọi SFinance |
+| `tests/ManagementRegressionTests.cs` | Thêm view SFinance vào kiểm tra Razor và compile view hiện có |
+| `tools/sfinance/Test-SFinanceConnectivity.ps1` | Kiểm tra egress/DNS/TLS/status đã được mô tả |
+| `.gitignore`, tài liệu này | Bỏ qua build output và hướng dẫn vận hành |
+
+NuGet mới: **`Yarp.ReverseProxy` 2.3.0** trong gateway. `Microsoft.AspNetCore.App` lấy từ shared framework .NET 10. CRM dùng Newtonsoft.Json và Unity đã có, không thêm package mới. Test console không thêm test framework NuGet. Không thêm YARP vào solution CRM cũ để tránh kéo framework mới vào build hiện tại.
+
+.NET 10 LTS được chọn cho gateway; không dùng SDK .NET 11 RC đang có trên máy. `.NET 8` đã hết hỗ trợ ngày 10/11/2026. Kiểm tra và cập nhật bản vá .NET 10/Hosting Bundle trước khi vận hành; không dùng runtime preview.
+
+## 6. Cấu hình CRM
+
+Source đầy đủ đã nằm trong các file ở bảng trên. Nội dung base `VS_LOAN.Core.Web/App_Data/SFinance/appsettings.json`:
+
+```json
+{
+  "SFinance": {
+    "Enabled": false,
+    "AccessMode": "Disabled",
+    "PartnerApprovalConfirmed": false,
+    "EgressWhitelistConfirmed": false,
+    "ProxyCompatibilityConfirmed": false,
+    "RequireHttps": true,
+    "PartnerLoginUrl": "https://los-sale.sfinance.com.vn/login?returnUrl=%2Flist-all",
+    "GatewayOrigin": ""
+  }
+}
+```
+
+Loader đọc base rồi merge `appsettings.Development.json` hoặc `appsettings.Production.json` theo biến **`SFINANCE_ENVIRONMENT`**; mặc định Production, giá trị khác bị chặn. Môi trường override đang đặt `Enabled=false` và `AccessMode=Disabled`, nên chỉ đổi base không làm tính năng bật. Cấu hình lỗi/thiếu hoặc đọc thất bại đều trả trạng thái không khả dụng. File chỉ chứa URL và policy, không có credential.
+
+Trong tương lai: `AccessMode=Vpn` chỉ redirect tới login đối tác sau các cờ cho phép, whitelist và kiểm tra HTTPS. `AccessMode=ReverseProxy` còn cần `ProxyCompatibilityConfirmed=true` và `GatewayOrigin` là HTTPS root của hostname riêng, khác hostname CRM và đối tác. `RequireHttps=false` làm truy cập bị chặn, không trở thành cách bỏ HTTPS. Không thêm tham số `url`/`returnUrl` từ người dùng làm đích proxy.
+
+## 7. Cấu hình gateway và Program.cs
+
+`Program.cs` có DI cho `GatewayPolicy`, `IOptionsMonitor<GatewayOptions>`, `IHttpForwarder` và singleton `HttpMessageInvoker`. Handler dùng `UseCookies=false`, `AllowAutoRedirect=false`, `UseProxy=false`, không default credential và không sửa TLS. Mỗi request phải qua đủ cờ, HTTPS thật, Host chính xác, CIDR thực, Origin/Referer và policy auth trước khi gọi `SendAsync`.
+
+Base `SFinance.Gateway/appsettings.json`:
+
+```json
+{
+  "AllowedHosts": "localhost",
+  "Urls": "http://127.0.0.1:5088",
+  "SFinanceGateway": {
+    "Enabled": false,
+    "PartnerApprovalConfirmed": false,
+    "EgressWhitelistConfirmed": false,
+    "CompatibilityConfirmed": false,
+    "NetworkBoundaryConfirmed": false,
+    "CookiePolicyReviewed": false,
+    "UpstreamOrigin": "https://los-sale.sfinance.com.vn/",
+    "PublicOrigin": "",
+    "CrmHosts": ["localhost", "crm.vietstargroup.vn"],
+    "AllowedClientNetworks": [],
+    "PartnerCookieNames": [],
+    "PartnerCookieDomains": [],
+    "AdditionalRequestHeaders": [],
+    "ForwardPartnerBearerToken": false,
+    "ActivityTimeoutSeconds": 120,
+    "MaxRequestBodyBytes": 52428800
+  }
+}
+```
+
+Gateway dùng quy tắc cấu hình ASP.NET Core: base, `appsettings.{ASPNETCORE_ENVIRONMENT}.json`, biến môi trường/command line. Production/Development đều có cờ tắt. Kiểm tra **cấu hình hiệu lực**, bao gồm biến `SFinanceGateway__Enabled`, khi rollback; không chỉ nhìn base JSON.
+
+`AllowedHosts` phải là hostname gateway thực tế đã được chọn; không dùng `*`. `PublicOrigin` và `UpstreamOrigin` chỉ nhận HTTPS root, không userinfo/query/fragment. `AllowedClientNetworks` cần các CIDR của VPN/mạng được phép, không `0.0.0.0/0` hoặc `::/0`; mặc định rỗng chặn toàn bộ. Không lấy IP client từ `X-Forwarded-For` do browser gửi.
+
+Cookie/header allowlist phải xuất phát từ phiên kiểm thử được phép và review của đối tác. Không chép tất cả header/cookie CRM sang allowlist. Không thêm `Authorization`, `Proxy-Authorization`, `Forwarded`, `X-Forwarded-*` hoặc `X-Crm-*` để lách policy. Bearer là một lựa chọn riêng và chỉ có ý nghĩa sau khi xác định token thuộc SFinance.
+
+Không có endpoint công khai để đổi destination. Tên các cờ là ghi nhận cấu hình của quản trị viên, **không phải bằng chứng pháp lý/kỹ thuật rằng đã được cấp quyền**.
+
+## 8. Chạy thử tại localhost:5055
+
+### CRM hiện có
+
+Từ thư mục repo, build bằng MSBuild hiện đại có .NET Framework 4.8 targeting pack và WebApplication targets. Lệnh đã dùng trên máy này:
+
+```powershell
+& 'C:\Program Files\dotnet\dotnet.exe' 'C:\Program Files\dotnet\sdk\7.0.410\MSBuild.dll' '.\VS_LOAN.Core.Web\VS_LOAN.Core.Web.csproj' /t:Build /p:Configuration=Debug /nologo /verbosity:minimal
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run-project.ps1
+```
+
+Nếu IIS Express đã chạy cổng 5055, dùng tiến trình đó; không khởi động trùng. Trên máy khác dùng MSBuild/Visual Studio phù hợp thay đường dẫn công cụ, không dùng `dotnet run` với MVC 5. SDK 7 chỉ là công cụ build cũ sẵn có của workspace, không phải runtime gateway khuyến nghị.
+
+Mở `http://localhost:5055/sfinance`. Chưa đăng nhập CRM sẽ qua luồng login hiện tại. Đã đăng nhập sẽ thấy trang chưa bật, HTTP 503 và không gọi SFinance. Đây là kết quả đúng với cấu hình hiện tại. `/sfinance/api/...` không phải đường proxy. Không dùng HTTP localhost để gửi mật khẩu SFinance qua proxy.
+
+Chạy các kiểm thử không dùng database:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-sfinance-access-tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\run-management-tests.ps1
+```
+
+### Gateway chuẩn bị, không bật forwarding
+
+Cài SDK .NET 10 ổn định trên máy phát triển. Tại thư mục gateway để áp dụng `global.json`:
+
+```powershell
+Set-Location .\SFinance.Gateway
+dotnet restore
+dotnet build -c Release
+dotnet run --project ..\tests\SFinance.Gateway.Tests\SFinance.Gateway.Tests.csproj -c Release
+dotnet run --no-launch-profile
+```
+
+GET `http://localhost:5088/` nhận 503 khi tắt; chỉ bind loopback. Không dùng IP public của máy để thử. Fake transport trong tests không kết nối đối tác. Mọi thử nghiệm bật thật sau này cần hostname test riêng, chứng thư được tin cậy đúng cách, network allowlist và sự cho phép. Khác port `localhost` không đáp ứng cô lập cookie.
+
+## 9. HTTPS và publish IIS Production
+
+**Chưa thực hiện các thao tác dưới đây trên Production.** Tên gateway/domain chưa được quyết định; không tạo binding giả. Cần kiểm tra quyền truy cập, IP egress, compatibility và quản trị mạng trước khi vận hành.
+
+### Điều kiện trước khi bật
+
+1. Đối tác xác nhận bằng văn bản phạm vi người dùng, reverse proxy/VPN, các hostname/API/CDN, IP egress và chính sách phiên/thiết bị.
+2. Xác minh IP public trên server thật, NAT cố định và whitelist từ phía đối tác; HTTP 200 đơn lẻ không thay thế xác nhận quyền.
+3. Cấp chứng thư hợp lệ cho CRM, tạo binding HTTPS 443/SNI đúng hostname, kiểm tra chain/hạn dùng và kết nối HTTPS tới backend đối tác. Sau khi xác minh, cấu hình HTTP→HTTPS redirect cho CRM. Chỉ bật HSTS sau khi xác nhận các hostname bị ảnh hưởng; không bật `includeSubDomains` một cách suy đoán.
+4. Chọn hostname HTTPS gateway riêng. Ưu tiên domain đăng ký riêng để tránh cookie Domain CRM; nếu cùng domain cha, phải kiểm tra host-only/Domain của mọi cookie, cookie tossing và phạm vi same-site. Khác hostname đơn thuần chưa chứng minh không nhận cookie CRM.
+5. Gateway site/app pool riêng; bật yêu cầu VPN/IP restriction độc lập với CRM. Không mở cổng Kestrel ra Internet; không có binding công khai cho phép bỏ qua network gate. Mọi người trong mạng được phép truy cập URL gateway trực tiếp vẫn phải thuộc phạm vi được đối tác chấp thuận.
+6. Với ANCM in-process, kiểm tra scheme và RemoteIpAddress thực tế do IIS cung cấp. Nếu thêm load balancer/reverse proxy phía trước, thiết kế trusted-proxy cụ thể trước khi dùng; không tin mọi `X-Forwarded-*`, không đưa loopback vào allowlist chỉ để vượt lỗi.
+7. Kiểm thử cookie/header/auth/Origin/redirect và danh mục SF01–SF15 bên dưới; nếu phải bỏ CSP/CSRF/TLS mới chạy được thì không bật.
+
+### Đóng gói CRM
+
+Dùng quy trình publish MVC 5 hiện có; ví dụ chỉ tạo artifact trong workspace, không chép thẳng lên live:
+
+```powershell
+& 'C:\Program Files\dotnet\dotnet.exe' 'C:\Program Files\dotnet\sdk\7.0.410\MSBuild.dll' '.\VS_LOAN.Core.Web\VS_LOAN.Core.Web.csproj' /t:Build /p:Configuration=Release /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishProfile=LOAN /p:publishUrl=C:\vietbank\vs_loan_hung\artifacts\publish\crm /p:DeleteExistingFiles=false /p:ExcludeApp_Data=false /nologo
+```
+
+Lệnh publish là hướng dẫn, chưa chạy trong đợt này. Kiểm tra artifact có DLL mới, view và cả ba JSON dưới `App_Data/SFinance`. Không sao chép config database/credential Development đè Production. Backup artifact/config hiện tại, dùng lịch triển khai phù hợp và quy trình `app_offline.htm` hiện có nếu cần; giữ flag tắt khi copy. CRM vẫn ở app pool .NET CLR v4.0 như trước.
+
+### Đóng gói gateway riêng
+
+```powershell
+Set-Location .\SFinance.Gateway
+dotnet publish .\SFinance.Gateway.csproj -c Release --no-self-contained -o ..\artifacts\publish\sfinance-gateway
+```
+
+Cài **ASP.NET Core Hosting Bundle .NET 10 bản vá được hỗ trợ** trên Windows Server tương thích, lập lịch restart IIS nếu installer yêu cầu. App pool gateway: No Managed Code, identity riêng, quyền read/execute artifact, không cấp ghi thư mục ứng dụng nếu không cần. Tạo IIS website root riêng, HTTPS certificate/binding đã kiểm tra, không tạo child application `/sfinance` dưới site CRM.
+
+`SFinance.Gateway/web.config` đã chuẩn bị handler `AspNetCoreModuleV2`, `hostingModel=inprocess`, `stdoutLogEnabled=false`, `maxAllowedContentLength=52428800`. Không cần ARR cho mô hình ANCM in-process này. Bật Windows feature IIS WebSocket Protocol nếu ca sử dụng cần. IIS request filtering có thể chặn verb/encoded path trước app: chỉ điều chỉnh theo request hợp lệ được kiểm thử, không tắt toàn bộ filtering.
+
+Không thêm rule rewrite proxy vào `Web.config` CRM. App_Data/settings và mặc định appsettings của gateway không chứa secret. Không kế thừa wildcard CORS hoặc các rule của CRM cho site gateway.
+
+Tắt IIS access logging/FREB/body capture trên **site gateway**, hoặc thiết kế log đã loại query/path nhạy cảm trước khi bật. Tắt/loại trừ HTTP logging, APM dependency URL capture, ARR trace, stdout, packet capture có credential. Không thu HAR thật có cookie/token để đính kèm ticket. Ứng dụng chỉ xuất mã sự kiện lỗi cố định, không exception detail, URL, body, account, Cookie hoặc Authorization. Kiểm tra cả log hạ tầng/WAF được quản lý theo cùng yêu cầu không lưu credential.
+
+50 MiB là giới hạn chuẩn bị, chưa phải kích thước được đối tác hỗ trợ. Khi cần đổi phải đối chiếu IIS request limit, application limit, timeout, khả năng mạng và chính sách upload; không đặt unlimited. Không cache response credential và không bật shared output cache cho gateway.
+
+## 10. Kiểm thử và bằng chứng
+
+Kết quả hiện tại:
+
+- CRM build Debug thành công: **0 lỗi, 17 warning** của source/reference hiện có; log `.verification/sfinance-crm-build.log`. Không xác nhận đã xử lý các warning ngoài phạm vi.
+- **23 kiểm thử SFinance access đạt**; **59 kiểm thử management/Razor không database đạt**, bao gồm parse/compile view mới.
+- Gateway và project test build Release bằng SDK **10.0.404**: **0 lỗi, 0 warning**. SDK được tải cục bộ trong `.verification/dotnet10`, đối chiếu SHA512 từ release metadata chính thức; không thay SDK toàn hệ thống hay cài Hosting Bundle trên IIS.
+- **59 kiểm thử gateway đạt**, dùng context giả lập và `IHttpForwarder` thật với fake transport; không gửi request tới đối tác. Bao gồm đường dẫn bắt đầu bằng `//` để bảo đảm không thay hostname gateway khi tạo URL redirect.
+- Smoke localhost: `/sfinance` khi chưa đăng nhập trả **302** về route login hiện có (`/`); `/sfinance/api/probe` trả **404**; `/Employee/Login` trả **200**.
+- Gateway tắt chạy tạm trên loopback `localhost:5088` trả **503**, `Cache-Control: no-store`, nội dung chung; tiến trình test đã dừng. CRM IIS Express ở cổng 5055 được giữ nguyên.
+
+Không có migration database cho chức năng này. Chưa test view trạng thái bằng một phiên CRM đã đăng nhập thực tế; đã kiểm tra controller/filter/service và compile Razor. Chưa publish artifact, chưa thay HTTPS/binding/firewall Production, chưa kiểm thử hoạt động website SFinance.
+
+| Mã | Ca kiểm thử / tiêu chí đạt | Trạng thái |
+|---|---|---|
+| SF01 | Flag tắt, thiếu approval/whitelist/compatibility/network/cookie review: không có upstream traffic; 503 hoặc chặn phù hợp | Unit gate; live partner không chạy |
+| SF02 | `/sfinance` yêu cầu login CRM; route CRM cũ và API không bị gateway bắt | Unit route/filter; smoke 302 entry / 404 subpath / 200 login đạt |
+| SF03 | HTTP, sai Host, giả XFF/Origin/Referer, CIDR rỗng/toàn Internet, CONNECT bị chặn; không open proxy | Gateway fake-context test |
+| SF04 | Login SFinance bằng account thử được cấp; không tự đăng nhập từ CRM; MFA/CAPTCHA hoạt động | Chưa được phép kiểm thử |
+| SF05 | Hai browser profile/hai account; phiên/cookie/token không lẫn; CRM logout độc lập SFinance | Synthetic cookie test; thực tế chưa kiểm thử |
+| SF06 | Logout SFinance, refresh/back, login account khác; cookie bị xóa đúng và phiên server kết thúc | Chưa kiểm thử |
+| SF07 | GET/POST/PUT/PATCH/DELETE, JSON/form, tiếng Việt, query lặp/encoded giữ nguyên; CSRF thiếu/sai bị từ chối | YARP fake transport; đối tác chưa kiểm thử |
+| SF08 | Chuyển trang, absolute/relative/network-path redirect, returnUrl, refresh deep link; không lạc sang CRM | Transformer test; thực tế chưa kiểm thử |
+| SF09 | JS/CSS/image/font, AJAX/fetch/XHR và API domain phụ tải đủ; không CSP/CORS lỗi | Chưa kiểm thử |
+| SF10 | Upload multipart đúng giới hạn, sát giới hạn, quá giới hạn, hủy upload; kết quả ở đối tác đúng | Binary/gate test; upload thật chưa kiểm thử |
+| SF11 | Download file lớn, tên Unicode, Content-Disposition, Range/resume, hash đúng, hủy tải | Chưa kiểm thử thực tế |
+| SF12 | WebSocket/SignalR connect/reconnect/fallback, idle timeout, hai người dùng và client rời mạng | Chưa kiểm thử |
+| SF13 | TLS hợp lệ; cert sai/hết hạn phải lỗi; upstream chậm/mất mạng trả 502/504 không retry thao tác tạo dữ liệu | TLS GET đã kiểm tra; fault/TLS-negative chưa kiểm thử |
+| SF14 | Không rò CRM cookie/header; multi Set-Cookie/Expires/Secure/HttpOnly/SameSite giữ đúng; log không có credential | Transformer tests; IIS/log/browser audit chưa làm |
+| SF15 | Tắt cả entry/gateway, URL bookmark không dùng được; khôi phục artifact; CRM login/lead/employee vẫn chạy | Flag tests; diễn tập Production chưa làm |
+
+Không đánh dấu các chức năng website đối tác là “đạt” từ unit test hoặc trang 403. Trước khi nghiệm thu cần tài khoản test do đối tác cấp, dữ liệu được phép và kiểm tra trên đúng cấu hình IIS/HTTPS/network Production-like. Các tác vụ làm thay đổi dữ liệu thật cần phạm vi thử riêng được thống nhất.
+
+## 11. Rollback
+
+1. Đặt `SFinance.Enabled=false`, `AccessMode=Disabled` ở cấu hình môi trường CRM hiệu lực. Với gateway, đặt `SFinanceGateway.Enabled=false`; xóa/sửa biến môi trường hay command-line override đang bật. Recycle app pool cần thiết để đảm bảo cấu hình đã áp dụng.
+2. Dừng site gateway hoặc khóa binding/firewall/network route. Chỉ tắt link CRM không chặn được người dùng giữ bookmark gateway hoặc WebSocket còn mở; cần đóng kết nối/stop gateway khi thu hồi quyền.
+3. Nếu cần rollback source, khôi phục artifact/config đã backup và recycle đúng pool; chỉ thay các file của module. Không rollback dữ liệu lead/employee hay SQL vì module không có migration.
+4. Kiểm tra CRM login, danh sách nhân viên, tạo/xem lead và API cũ; xác nhận `/sfinance` bị chặn và gateway không phát request upstream. Không hạ HTTPS về HTTP khi rollback.
+5. Phiên/cookie đã ở browser không được CRM lưu; đăng xuất/thu hồi phiên tại SFinance theo quy trình đối tác nếu cần. Không tạo một kho token tại CRM chỉ để rollback.
+
+## 12. Tài liệu chính thức đã đối chiếu
+
+- [YARP direct forwarding](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/direct-forwarding?view=aspnetcore-10.0): DI, transport, streaming và giới hạn của `IHttpForwarder`.
+- [YARP HTTP client configuration](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/http-client-config?view=aspnetcore-10.0): timeout và TLS.
+- [YARP WebSockets](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/websockets?view=aspnetcore-10.0): upgrade và điều kiện hosting.
+- [YARP authentication/authorization](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/authn-authz?view=aspnetcore-10.0): cần thiết kế quyền riêng cho proxy.
+- [YARP header guidelines](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/header-guidelines): ảnh hưởng của origin và header.
+- [IIS ARR + URL Rewrite](https://learn.microsoft.com/en-us/iis/extensions/url-rewrite-module/reverse-proxy-with-url-rewrite-v2-and-application-request-routing): khả năng và outbound rewrite.
+- [NuGet Yarp.ReverseProxy 2.3.0](https://www.nuget.org/packages/Yarp.ReverseProxy/2.3.0).
+- [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core): chọn runtime ổn định còn hỗ trợ.
+- [Set-Cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie): domain/path/prefix và cookie security.
+

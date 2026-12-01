@@ -40,6 +40,9 @@ namespace VS_LOAN.Core.Web
             //RouteConfig.Register();
             BundleConfig.RegisterBundles(BundleTable.Bundles);
 
+            try { EmployeeRepository.EnsureDatabase(); }
+            catch (Exception ex) { System.Diagnostics.Trace.TraceError("Employee database initialization failed: " + ex); }
+
             try
             {
                 ShbFinanceRepository.EnsureDatabase();

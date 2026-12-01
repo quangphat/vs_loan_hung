@@ -1,0 +1,13 @@
+@model VS_LOAN.Core.Web.Modules.SFinance.SFinanceAccessDecision
+@{
+    ViewBag.Title = "Truy cập SFinance";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="main-content-inner shb-page"><div class="page-content">
+    <div class="shb-page-header"><div><h1 class="shb-title">Truy cập SFinance</h1><p class="shb-subtitle">Kênh truy cập website đối tác.</p></div></div>
+    <section class="shb-card"><div class="shb-card-body">
+        <p role="status">@Model.Message</p>
+        <p>Bạn sử dụng tài khoản SFinance để đăng nhập tại website đối tác.</p>
+        <a class="btn btn-default" href="@Url.Action("Index", "Home")">Quay lại CRM</a>
+    </div></section>
+</div></div>

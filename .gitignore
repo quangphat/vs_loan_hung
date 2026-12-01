@@ -1,4 +1,9 @@
 /.vs
+/.verification
+/SFinance.Gateway/bin
+/SFinance.Gateway/obj
+/tests/SFinance.Gateway.Tests/bin
+/tests/SFinance.Gateway.Tests/obj
 /.nuget
 /VS_LOAN.Core.Business/obj
 /VS_LOAN.Core.Business/bin

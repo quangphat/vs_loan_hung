@@ -9,6 +9,8 @@ using VS_LOAN.Core.Web.Helpers;
 using VS_LOAN.Core.Utility;
 using VS_LOAN.Core.Web.Controllers;
 using VS_LOAN.Core.Entity;
+using VS_LOAN.Core.Repository;
+using System.Threading.Tasks;
 
 namespace VS_LOAN.Core.Web.Controllers
 {
@@ -27,10 +29,14 @@ namespace VS_LOAN.Core.Web.Controllers
 
         }
         [CheckPermission(MangChucNang = new int[] { (int)QuyenIndex.Public })]
-        public ActionResult Index()
+        public async Task<ActionResult> Index(int leadPage = 1, int logPage = 1, int notePage = 1)
         {
-            ViewBag.formindex = "";//LstRole[RouteData.Values["action"].ToString()]._formindex;
-            return View();
+            if (GlobalData.User == null) return RedirectToAction("Login", "Employee");
+            var repository = new ShbFinanceRepository();
+            var isAdmin = GlobalData.User.UserType == (int)UserTypeEnum.Admin;
+            var owners = await repository.GetOwnerScopeAsync(GlobalData.User.IDUser, isAdmin, GlobalData.User.UserType == (int)UserTypeEnum.Teamlead);
+            ViewBag.formindex = IndexMenu.M_0_1;
+            return View(await repository.GetDashboardAsync(isAdmin, owners, leadPage, logPage, notePage));
         }
         [CheckPermission(MangChucNang = new int[] { (int)QuyenIndex.Public })]
         public ActionResult HuongDanSuDung()
@@ -67,7 +73,7 @@ namespace VS_LOAN.Core.Web.Controllers
             if (GlobalData.User == null || GlobalData.User.UserType != (int)UserTypeEnum.Admin)
                 return RedirectToAction("Index", "NoAuthorities");
 
-            ViewBag.formindex = "15";
+            ViewBag.formindex = "0_4";
             ViewBag.Title = "Quản trị giao diện";
             return View(AppBranding.Load());
         }
