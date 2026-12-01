@@ -18,6 +18,9 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Web.Mvc;
+using System.Web;
+using System.Web.Security;
+using System.Text;
 using VS_LOAN.Core.Entity.Employee;
 using VS_LOAN.Core.Entity.Model;
 using VS_LOAN.Core.Repository;
@@ -44,6 +47,8 @@ public class ManagementRegressionTests : MarshalByRefObject
     public void Run(string root,string database)
     {
         UnitChecks();
+        RememberedLoginChecks();
+        AppearanceChecks(root);
         RazorChecks(root);
         if (!string.IsNullOrEmpty(database)) DatabaseChecks(database).GetAwaiter().GetResult();
         Console.WriteLine("PASS: " + passed + " management regression checks.");
@@ -124,9 +129,150 @@ public class ManagementRegressionTests : MarshalByRefObject
         }
     }
 
+    private void RememberedLoginChecks()
+    {
+        var request = new LoginCookieRequest(false);
+        var response = new LoginCookieResponse();
+        var user = "nhân.viên.demo";
+        var password = "Mật khẩu mẫu & < > +";
+        RememberedLoginCookie.Save(request, response, user, password, true);
+        var saved = response.Cookies[RememberedLoginCookie.CookieName];
+        Check(saved != null && !string.IsNullOrEmpty(saved.Value), "Remember password creates a cookie after opt-in");
+        Check(!saved.Value.Contains(user) && !saved.Value.Contains(password), "Remember cookie contains no plaintext credentials");
+        Check(saved.HttpOnly && saved.SameSite == SameSiteMode.Lax && saved.Path == "/" && string.IsNullOrEmpty(saved.Domain), "Remember cookie is HttpOnly, SameSite Lax and host-only");
+        Check(saved.Expires.ToUniversalTime() > DateTime.UtcNow.AddDays(29) && saved.Expires.ToUniversalTime() <= DateTime.UtcNow.AddDays(30), "Remember cookie lasts 30 days");
+        string restoredUser, restoredPassword;
+        var read = RememberedLoginCookie.TryRead(new LoginCookieRequest(false, saved), new LoginCookieResponse(), out restoredUser, out restoredPassword);
+        Check(read && restoredUser == user && restoredPassword == password, "Protected remember cookie restores Unicode credentials exactly");
+
+        var secureResponse = new LoginCookieResponse();
+        RememberedLoginCookie.Save(new LoginCookieRequest(true), secureResponse, user, password, true);
+        Check(secureResponse.Cookies[RememberedLoginCookie.CookieName].Secure, "HTTPS remember cookie requires Secure transport");
+
+        var tamperedBytes = HttpServerUtility.UrlTokenDecode(saved.Value);
+        tamperedBytes[tamperedBytes.Length / 2] ^= 32;
+        var invalidValues = new[] { HttpServerUtility.UrlTokenEncode(tamperedBytes), "plaintext-password", "!invalid!", new string('a', 5000) };
+        foreach (var invalid in invalidValues)
+        {
+            var invalidResponse = new LoginCookieResponse();
+            read = RememberedLoginCookie.TryRead(new LoginCookieRequest(false, new HttpCookie(RememberedLoginCookie.CookieName, invalid)), invalidResponse, out restoredUser, out restoredPassword);
+            Check(!read && restoredUser == "" && restoredPassword == "" && invalidResponse.Cookies[RememberedLoginCookie.CookieName].Expires.ToUniversalTime() < DateTime.UtcNow, "Invalid or modified remember cookie is rejected and removed");
+        }
+
+        var purpose = (string)typeof(RememberedLoginCookie).GetField("ProtectionPurpose", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue();
+        var originalPayload = JObject.Parse(Encoding.UTF8.GetString(MachineKey.Unprotect(HttpServerUtility.UrlTokenDecode(saved.Value), purpose)));
+        originalPayload["ExpiresUtc"] = DateTime.UtcNow.AddMinutes(-1);
+        var expired = HttpServerUtility.UrlTokenEncode(MachineKey.Protect(Encoding.UTF8.GetBytes(originalPayload.ToString()), purpose));
+        read = RememberedLoginCookie.TryRead(new LoginCookieRequest(false, new HttpCookie(RememberedLoginCookie.CookieName, expired)), new LoginCookieResponse(), out restoredUser, out restoredPassword);
+        Check(!read && restoredPassword == "", "Protected expiry is enforced even when browser cookie metadata is extended");
+
+        var wrongPurpose = HttpServerUtility.UrlTokenEncode(MachineKey.Protect(Encoding.UTF8.GetBytes(originalPayload.ToString()), "Unrelated.Cookie.Purpose"));
+        read = RememberedLoginCookie.TryRead(new LoginCookieRequest(false, new HttpCookie(RememberedLoginCookie.CookieName, wrongPurpose)), new LoginCookieResponse(), out restoredUser, out restoredPassword);
+        Check(!read, "Cookies protected for another purpose cannot be used as remembered credentials");
+
+        var forgetResponse = new LoginCookieResponse();
+        RememberedLoginCookie.Save(new LoginCookieRequest(false, saved), forgetResponse, user, password, false);
+        var removed = forgetResponse.Cookies[RememberedLoginCookie.CookieName];
+        Check(removed.Value == "" && removed.Expires.ToUniversalTime() < DateTime.UtcNow, "Unchecking remember password removes the saved credentials");
+
+        var legacyRequest = new LoginCookieRequest(false);
+        legacyRequest.Cookies.Add(new HttpCookie("userName", user));
+        legacyRequest.Cookies.Add(new HttpCookie("password", password));
+        var legacyResponse = new LoginCookieResponse();
+        read = RememberedLoginCookie.TryRead(legacyRequest, legacyResponse, out restoredUser, out restoredPassword);
+        Check(!read && restoredPassword == "", "Legacy plaintext password is never restored");
+        Check(legacyResponse.Cookies["password"].Value == "" && legacyResponse.Cookies["password"].Expires.ToUniversalTime() < DateTime.UtcNow, "Legacy plaintext password cookie is deleted");
+        Check(legacyResponse.Cookies["userName"].Value == "", "Legacy username cookie is removed alongside the password");
+
+        var largeResponse = new LoginCookieResponse();
+        RememberedLoginCookie.Save(request, largeResponse, user, new string('a', 5000), true);
+        Check(largeResponse.Cookies[RememberedLoginCookie.CookieName].Value == "", "Oversized credentials never produce an unusable cookie");
+    }
+
+    private sealed class LoginCookieRequest : HttpRequestBase
+    {
+        private readonly HttpCookieCollection cookies = new HttpCookieCollection();
+        private readonly bool secure;
+        public LoginCookieRequest(bool isSecure, HttpCookie cookie = null)
+        {
+            secure = isSecure;
+            if (cookie != null) cookies.Add(new HttpCookie(cookie.Name, cookie.Value));
+        }
+        public override HttpCookieCollection Cookies { get { return cookies; } }
+        public override bool IsSecureConnection { get { return secure; } }
+    }
+
+    private sealed class LoginCookieResponse : HttpResponseBase
+    {
+        private readonly HttpCookieCollection cookies = new HttpCookieCollection();
+        public override HttpCookieCollection Cookies { get { return cookies; } }
+        public override void SetCookie(HttpCookie cookie) { cookies.Set(cookie); }
+    }
+
+    private void AppearanceChecks(string root)
+    {
+        var directory = Path.Combine(root, ".verification", "appearance-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var defaults = UserAppearance.LoadFrom(directory, 101);
+        Check(defaults.AccentColor == "#176b55" && defaults.ColorMode == "light", "Appearance defaults are available for a new account");
+        UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { AccentColor = "#2563EB", ColorMode = "dark" });
+        Check(UserAppearance.LoadFrom(directory, 101).AccentColor == "#2563eb" && UserAppearance.LoadFrom(directory, 101).ColorMode == "dark", "User appearance survives a new read and normalizes hex colors");
+        Check(UserAppearance.LoadFrom(directory, 202).AccentColor == "#176b55", "Another user does not inherit the first account's theme");
+        UserAppearance.SaveTo(directory, 202, new UserAppearanceSettings { AccentColor = "#be185d", ColorMode = "system" });
+        Check(UserAppearance.LoadFrom(directory, 101).ColorMode == "dark" && UserAppearance.LoadFrom(directory, 202).ColorMode == "system", "Two accounts keep independent color and display preferences");
+        UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { AccentColor = "#ffffff", ColorMode = "light" });
+        Check(UserAppearance.LoadFrom(directory, 101).CssVariables().Contains("--crm-accent-ink:#000000"), "A bright custom color gets readable dark button text");
+        Check(new UserAppearanceSettings { AccentColor = "#000000" }.CssVariables().Contains("--crm-accent-ink:#ffffff"), "A dark custom color gets readable light button text");
+        foreach (var color in new[] { "red", "#fff", "#ffffff;display:none", "#gggggg", "", null })
+        {
+            var rejected = false;
+            try { UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { AccentColor = color }); }
+            catch (ArgumentException) { rejected = true; }
+            Check(rejected, "Invalid color and CSS injection are rejected without overwriting settings");
+        }
+        foreach (var mode in new[] { "Dark", "unknown", "dark;display:none", null })
+        {
+            var rejected = false;
+            try { UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { ColorMode = mode }); }
+            catch (ArgumentException) { rejected = true; }
+            Check(rejected, "Only supported display modes can be stored");
+        }
+        Check(UserAppearance.LoadFrom(directory, 101).AccentColor == "#ffffff", "Rejected writes preserve the previous preference");
+        File.WriteAllText(Path.Combine(directory, "404.json"), "{\"AccentColor\":\"#c15c17\",\"ColorMode\":\"dark\"}");
+        var previous = UserAppearance.LoadFrom(directory, 404);
+        Check(previous.AccentColor == "#c15c17" && previous.ColorMode == "dark" && previous.BackgroundColor == "", "Older preferences retain their accent and mode with an automatic background");
+        UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { BackgroundColor = "#EEF4FF", ColorMode = "dark" });
+        var customBackground = UserAppearance.LoadFrom(directory, 101);
+        Check(customBackground.BackgroundColor == "#eef4ff" && customBackground.CssVariables().Contains("--crm-bg:#eef4ff;") && customBackground.CssVariables().Contains("--crm-page-ink:#000000;"), "A custom light background persists and uses readable page text even in dark mode");
+        Check(UserAppearance.LoadFrom(directory, 202).BackgroundColor == "", "Background colors remain private to the account that saved them");
+        Check(new UserAppearanceSettings { BackgroundColor = "#000000" }.CssVariables().Contains("--crm-page-ink:#ffffff;"), "A dark custom background gets readable page headings in light mode");
+        foreach (var background in new[] { "red", "#fff", "#ffffff;display:none", "#gggggg", " #ffffff", "#ffffff\n" })
+        {
+            var rejected = false;
+            try { UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { BackgroundColor = background }); }
+            catch (ArgumentException) { rejected = true; }
+            Check(rejected, "Invalid background colors cannot inject CSS or overwrite preferences");
+        }
+        Check(UserAppearance.LoadFrom(directory, 101).BackgroundColor == "#eef4ff", "Rejected background writes preserve saved settings");
+        UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { BackgroundColor = "", ColorMode = "dark" });
+        Check(!UserAppearance.LoadFrom(directory, 101).CssVariables().Contains("--crm-bg:"), "Clearing the custom background restores the display mode's default palette");
+        File.WriteAllText(Path.Combine(directory, "303.json"), "invalid JSON");
+        Check(UserAppearance.LoadFrom(directory, 303).ColorMode == "light", "Corrupted preference file falls back without breaking page rendering");
+        var invalidAccount = false;
+        try { UserAppearance.SaveTo(directory, -1, new UserAppearanceSettings()); } catch (ArgumentException) { invalidAccount = true; }
+        Check(invalidAccount, "Appearance storage rejects invalid account identifiers");
+        var colors = new[] { "#176b55", "#2563eb", "#7c3aed", "#0891b2" };
+        Task.WhenAll(colors.Select(color => Task.Run(() => UserAppearance.SaveTo(directory, 101, new UserAppearanceSettings { AccentColor = color })))).GetAwaiter().GetResult();
+        Check(colors.Contains(UserAppearance.LoadFrom(directory, 101).AccentColor) && Directory.GetFiles(directory, "*.tmp").Length == 0, "Concurrent saves leave one complete preference and no temporary files");
+        var save = typeof(AppearanceController).GetMethod("Save");
+        Check(save.GetCustomAttributes(typeof(HttpPostAttribute), true).Length == 1 && save.GetCustomAttributes(typeof(ValidateAntiForgeryTokenAttribute), true).Length == 1 && save.GetCustomAttributes(typeof(CheckPermission), true).Length == 1, "Personal appearance writes require authenticated POST and anti-forgery validation");
+        foreach (var file in Directory.GetFiles(directory)) File.Delete(file);
+        Directory.Delete(directory);
+    }
+
     private void RazorChecks(string root)
     {
-        var names = new[] { "Employee/Login", "Employee/AddNew", "Employee/Edit", "Employee/Index", "Employee/_EmployeeForm", "Employee/UserProfile", "Home/Index", "Home/Branding", "SHBFinance/CreateLead", "SHBFinance/Leads", "SHBFinance/LeadDetail", "SHBFinance/Reports", "SHBFinance/_OverviewStats", "SHBFinance/_ReportLeadTable", "SHBFinance/_ReportBreakdowns", "Shared/_Layout", "Shared/_Menu", "Shared/_NavBar", "SFinance/Index" };
+        var names = new[] { "Employee/Login", "Employee/AddNew", "Employee/Edit", "Employee/Index", "Employee/_EmployeeForm", "Employee/UserProfile", "Home/Index", "Home/Branding", "SHBFinance/CreateLead", "SHBFinance/Leads", "SHBFinance/LeadDetail", "SHBFinance/Reports", "SHBFinance/_OverviewStats", "SHBFinance/_ReportLeadTable", "SHBFinance/_ReportBreakdowns", "Shared/_Layout", "Shared/_Menu", "Shared/_NavBar", "Shared/_Footer", "Shared/_AppearancePanel", "ShareRevoke/_LayoutRV", "SFinance/Index" };
         var sources = new List<string>();
         using(var provider=new CSharpCodeProvider())
         {

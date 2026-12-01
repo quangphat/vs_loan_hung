@@ -115,6 +115,13 @@
             });
         });
 
+        $(window).on('pageshow', function (event) {
+            if (event.originalEvent && event.originalEvent.persisted) {
+                navigating = false;
+                setBusy(false);
+            }
+        });
+
         // Avoid stealing focus from a browser-restored page or a control already selected by the user.
         if (!document.activeElement || document.activeElement === document.body) {
             (userName.value ? password : userName).focus();

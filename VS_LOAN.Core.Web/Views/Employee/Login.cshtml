@@ -12,7 +12,7 @@
     <meta name="description" content="Đăng nhập cổng quản trị hồ sơ và nhân sự." />
     <title>Đăng nhập | @branding.Title</title>
     <link href="@Url.Content("~/favicon.ico")" rel="shortcut icon" />
-    <link href="@Url.Content("~/Content/css/login-modern.css")?v=20261201.1" rel="stylesheet" />
+    <link href="@Url.Content("~/Content/css/login-modern.css")?v=20261201.3" rel="stylesheet" />
 </head>
 <body class="login-page">
     <svg class="login-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -103,17 +103,18 @@
                             <span id="password_caps" class="login-caps-hint" role="status" hidden>Caps Lock đang bật.</span>
                         </div>
                         <div class="login-options">
-                            <label class="login-remember" for="rememberMe">
+                            <label class="login-remember" for="rememberMe" title="Tự điền tài khoản và mật khẩu trên trình duyệt này trong 30 ngày.">
                                 @if (ViewBag.SaveAccount == true)
                                 {
-                                    <input type="checkbox" id="rememberMe" name="rememberMe" checked="checked" />
+                                    <input type="checkbox" id="rememberMe" name="rememberMe" aria-describedby="remember_hint" checked="checked" />
                                 }
                                 else
                                 {
-                                    <input type="checkbox" id="rememberMe" name="rememberMe" />
+                                    <input type="checkbox" id="rememberMe" name="rememberMe" aria-describedby="remember_hint" />
                                 }
-                                <span>Nhớ thông tin đăng nhập</span>
+                                <span>Nhớ tài khoản và mật khẩu</span>
                             </label>
+                            <span id="remember_hint" class="login-remember-hint">Tự điền trong 30 ngày</span>
                         </div>
                         <button type="submit" id="btn_login" class="login-submit">
                             <span class="login-submit-spinner" aria-hidden="true"></span>

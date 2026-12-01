@@ -432,37 +432,13 @@ namespace VS_LOAN.Core.Web.Controllers
                     else if (isTeamLead)
                         GlobalData.User.UserType = (int)UserTypeEnum.Teamlead;
                     GlobalData.User.OrgId = user.OrgId;
-                    var cookieUserName = new HttpCookie("userName");
-                    var cookiePassword = new HttpCookie("password");
-                    if (rememberMe != null && rememberMe.ToLower().Equals("on"))
-                    {
-                        cookieUserName.Expires = DateTime.Now.AddDays(30);
-                        cookiePassword.Expires = DateTime.Now.AddDays(30);
-
-                        FormsAuthentication.SetAuthCookie(userName, true);
-                    }
-                    else
-                    {
-                        cookieUserName.Expires = DateTime.Now.AddDays(-1);
-                        cookiePassword.Expires = DateTime.Now.AddDays(-1);
-                        FormsAuthentication.SetAuthCookie(userName, false);
-                    }
-                    cookieUserName.Value = userName;
-                    cookiePassword.Value = password;
-
-                    Response.SetCookie(cookieUserName);
-                    Response.SetCookie(cookiePassword);
+                    var rememberLogin = string.Equals(rememberMe, "on", StringComparison.OrdinalIgnoreCase);
+                    FormsAuthentication.SetAuthCookie(userName, rememberLogin);
+                    RememberedLoginCookie.Save(Request, Response, userName, password, rememberLogin);
                     GlobalData.Rules = new GrantRightBLL().GetListRule(user.IDUser.ToString());
 
-                    if (GlobalData.LinkBack != string.Empty)
-                    {
-                        newUrl = GlobalData.LinkBack;
-                        GlobalData.LinkBack = string.Empty;
-                    }
-                    else
-                    {
-                        newUrl = "/Home/Index";
-                    }
+                    GlobalData.LinkBack = string.Empty;
+                    newUrl = Url.Action("Leads", "SHBFinance");
                     return ToResponse(true, null, newUrl);
                 }
                 else
@@ -480,18 +456,16 @@ namespace VS_LOAN.Core.Web.Controllers
         public ActionResult Login()
         {
             if (GlobalData.User != null)
-                return RedirectToAction("Index", "Home");
-            string userName = "", password = "";
-            if (Request.Cookies["userName"] != null)
+                return RedirectToAction("Leads", "SHBFinance");
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            string userName, password;
+            var remembered = RememberedLoginCookie.TryRead(Request, Response, out userName, out password);
+            if (!remembered && Request.Cookies["userName"] != null)
                 userName = Request.Cookies["userName"].Value;
-            if (Request.Cookies["password"] != null)
-                password = Request.Cookies["password"].Value;
             ViewBag.UserName = userName;
             ViewBag.Password = password;
-            if (userName != "" && password != "")
-                ViewBag.SaveAccount = true;
-            else
-                ViewBag.SaveAccount = false;
+            ViewBag.SaveAccount = remembered;
             return View();
         }
         public ActionResult DangXuat()

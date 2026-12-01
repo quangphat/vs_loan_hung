@@ -1,47 +1,23 @@
-﻿@using VS_LOAN.Core.Web.Helpers
-@*<div id="sidebar" class="sidebar responsive">
-    <div class="sidebar-toggle sidebar-collapse my-nav-sidebar" id="sidebar-collapse">
-        <i class="ace-icon fa fa-angle-double-left" data-icon1="ace-icon fa fa-angle-double-left" data-icon2="ace-icon fa fa-angle-double-right"></i>
+@using VS_LOAN.Core.Web.Helpers
+@{
+    var sidebarBranding = AppBranding.Load();
+    var collectionWorkspace = GlobalData.User != null && GlobalData.User.OrgId == 2;
+}
+<aside id="sidebar" class="sidebar crm-sidebar" aria-label="Điều hướng chính">
+    <a class="crm-brand" href="@Url.Action("Index", "Home")" title="@sidebarBranding.Title">
+        <span class="crm-brand-mark"><img src="@Url.Content(collectionWorkspace ? "~/logoRevoke.png" : sidebarBranding.LogoUrl)" alt="Logo" /></span>
+        <span class="crm-brand-copy"><strong>CRM WORKSPACE</strong><small>@(collectionWorkspace ? "Hệ thống báo cáo" : sidebarBranding.Title)</small></span>
+    </a>
+    <div class="crm-sidebar-label">QUẢN LÝ CÔNG VIỆC</div>
+    <nav class="crm-sidebar-nav">
+        @if (GlobalData.User != null)
+        {
+            @Html.Raw(Menu.ReturnMenu())
+        }
+    </nav>
+    <div class="crm-sidebar-bottom">
+        <div class="crm-sidebar-tip"><span class="crm-tip-icon"><i class="fa fa-paint-brush" aria-hidden="true"></i></span><strong>Không gian của bạn</strong><p>Chọn màu sắc phù hợp với cách bạn làm việc.</p><button type="button" data-appearance-open>Tùy chỉnh giao diện <i class="fa fa-angle-right" aria-hidden="true"></i></button></div>
+        <button type="button" id="crm-sidebar-collapse" class="crm-sidebar-collapse" aria-label="Thu gọn menu" aria-controls="sidebar" aria-expanded="true"><i class="fa fa-angle-double-left" aria-hidden="true"></i><span>Thu gọn menu</span></button>
     </div>
-    @Html.Raw(Menu.ReturnMenu())    
-</div>*@
-<div id="sidebar" class="sidebar h-sidebar  navbar-collapse collapse">
-    <script type="text/javascript">
-					try{ace.settings.check('sidebar' , 'fixed')}catch(e){}
-    </script>
-
-    @*<div class="sidebar-shortcuts" id="sidebar-shortcuts">
-        <div class="sidebar-shortcuts-large" id="sidebar-shortcuts-large">
-            <button class="btn btn-success">
-                <i class="ace-icon fa fa-signal"></i>
-            </button>
-
-            <button class="btn btn-info">
-                <i class="ace-icon fa fa-pencil"></i>
-            </button>
-
-            <button class="btn btn-warning">
-                <i class="ace-icon fa fa-users"></i>
-            </button>
-
-            <button class="btn btn-danger">
-                <i class="ace-icon fa fa-cogs"></i>
-            </button>
-        </div>
-
-        <div class="sidebar-shortcuts-mini" id="sidebar-shortcuts-mini">
-            <span class="btn btn-success"></span>
-
-            <span class="btn btn-info"></span>
-
-            <span class="btn btn-warning"></span>
-
-            <span class="btn btn-danger"></span>
-        </div>
-    </div>*@<!-- /.sidebar-shortcuts -->
-   @Html.Raw(Menu.ReturnMenu())
-
-    <script type="text/javascript">
-					try{ace.settings.check('sidebar' , 'collapsed')}catch(e){}
-    </script>
-</div>
+</aside>
+<button type="button" id="crm-sidebar-backdrop" class="crm-backdrop" aria-label="Đóng menu" hidden></button>

@@ -138,7 +138,7 @@ namespace VS_LOAN.Core.Web.Helpers
             };
             if (GlobalData.User.UserType == (int)UserTypeEnum.Admin)
             {
-                _siteMenu.Insert(3, new SiteMenuItem("Quản trị giao diện", "", "0_4", "Home/Branding", new[] { (int)QuyenIndex.Public }));
+                _siteMenu.Insert(3, new SiteMenuItem("Nhận diện hệ thống", "", "0_4", "Home/Branding", new[] { (int)QuyenIndex.Public }));
                 shbMenu.Add(new SiteMenuItem("Cấu hình kết nối", "", IndexMenu.M_14_3, ControllerRoles.Roles["shb_settings"]._href, ControllerRoles.Roles["shb_settings"]._mangChucNang));
                 shbMenu.Add(new SiteMenuItem("Đồng bộ địa bàn", "", IndexMenu.M_14_4, ControllerRoles.Roles["shb_locations"]._href, ControllerRoles.Roles["shb_locations"]._mangChucNang));
             }
@@ -210,7 +210,7 @@ namespace VS_LOAN.Core.Web.Helpers
                         }
                         menuTree.Remove(0, menuTree.Length);
                     }
-                    menuTree.Append("<li class=\"hover\">");
+                    menuTree.Append("<li id='" + menus[i].Index + "' class='crm-menu-group'>");
                     if (menus[i].Href == "#")
                         menuTree.Append("<a href='" + menus[i].Href + "' class='dropdown-toggle'>");// 
                     else

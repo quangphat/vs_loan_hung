@@ -1,12 +1,17 @@
-﻿<!DOCTYPE html>
+@using VS_LOAN.Core.Web.Helpers
+@{
+    var appearanceUserId = GlobalData.User == null ? 0 : GlobalData.User.IDUser;
+    var appearance = UserAppearance.Load(appearanceUserId);
+}
+<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
+
     <title>@ViewBag.Title</title>
     <meta name="description" content="overview &amp; stats" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link href="/favicon.ico" rel="shortcut icon" />
     <!-- page specific plugin styles -->
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/chosen.min.css" />
@@ -25,13 +30,13 @@
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/jquery.gritter.min.css" />
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/bootstrap-multiselect.min.css" />
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/fullcalendar.min.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome-animation/0.1.0/font-awesome-animation.css" />
+
 
     <!-- VinhDT Thêm listbox chuyển qua lại -->
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/bootstrap-duallistbox.min.css" />
     <!-- EndVinhDT-->
     <!-- text fonts -->
-    <link rel="stylesheet" href="~/Content/ace-master/assets/fonts/fonts.googleapis.com.css" />
+
 
     <!-- ace styles -->
     <link rel="stylesheet" href="~/Content/ace-master/assets/css/ace.min.css" class="ace-main-stylesheet" id="main-ace-style" />
@@ -130,27 +135,22 @@
     <script src="~/Content/ace-master/assets/js/spin.min.js"></script>
     <script type="text/javascript">
         function SetActiveMenu(menuId, level) {
-            $('#sidebar li .open').removeClass("open");
-            $('#sidebar li .active').removeClass("active");
-            if (level == 1) {
-                $('#sidebar li[id="' + menuId + '"]').addClass('active');
-            } else if (level == 2) {
-                $('#sidebar li[id="' + menuId + '"]').addClass('active');
-                $('#sidebar li[id="' + menuId + '"]').parent().parent().addClass('active open');
-            }
-            else if (level == 3) {
-                $('#sidebar li[id="' + menuId + '"]').addClass('active');
-                $('#sidebar li[id="' + menuId + '"]').parent().parent().addClass('active open');
-                $('#sidebar li[id="' + menuId + '"]').parent().parent().parent().parent().addClass('active open');
-            }
+            var sidebar = document.getElementById('sidebar'), item = document.getElementById(String(menuId));
+            if (!sidebar || !item || !sidebar.contains(item)) return;
+            $(sidebar).find('li').removeClass('active open');
+            $(sidebar).find('[aria-current]').removeAttr('aria-current');
+            $(item).addClass('active').parents('li').addClass('active open');
+            $(item).children('a').attr('aria-current', 'page');
         }
     </script>
+    <link href="@Url.Content("~/Content/css/crm-shell.css")?v=20261201.3" rel="stylesheet" />
 </head>
-<body class="no-skin">
+<body class="no-skin crm-app" data-user-id="@appearanceUserId" data-accent-color="@appearance.AccentColor" data-color-mode="@appearance.ColorMode" data-background-color="@appearance.BackgroundColor" style="@appearance.CssVariables()">
+    <a class="crm-skip-link" href="#crm-main">Chuyển đến nội dung chính</a>
     @Html.Partial("_NavBar")
     <div class="main-container" id="main-container">
         @Html.Partial("_Menu")
-        <div class="main-content">
+        <div class="main-content" id="crm-main" tabindex="-1">
             @RenderBody()
         </div>
         <!-- /.main-content -->
@@ -160,11 +160,13 @@
     <script type="text/javascript">
         $(document).ajaxError(function (xhr, props) {
             if (props.status === 509) {
-                
+
                 location.reload();
             }
         });
     </script>
 
+    @Html.Partial("_AppearancePanel", appearance)
+    <script src="@Url.Content("~/Scripts/crm-shell.js")?v=20261201.3"></script>
 </body>
 </html>

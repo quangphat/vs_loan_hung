@@ -286,6 +286,9 @@
     <Compile Include="Helpers\HelpersParser.cs" />
     <Compile Include="Helpers\LanguageMang.cs" />
     <Compile Include="Helpers\Menu.cs" />
+    <Compile Include="Helpers\UserAppearance.cs" />
+    <Compile Include="Controllers\AppearanceController.cs" />
+    <Compile Include="Helpers\RememberedLoginCookie.cs" />
     <Compile Include="Helpers\ShbFinanceReportExcel.cs" />
     <Compile Include="Helpers\FormatLinkPath.cs" />
     <Compile Include="Helpers\MenuWarning.cs" />
@@ -1782,6 +1785,9 @@
     <Content Include="Views\SHBFinance\_ReportLeadTable.cshtml" />
     <Content Include="Views\SHBFinance\_ReportBreakdowns.cshtml" />
     <Content Include="Content\css\admin-modern.css" />
+    <Content Include="Content\css\crm-shell.css" />
+    <Content Include="Scripts\crm-shell.js" />
+    <Content Include="Views\Shared\_AppearancePanel.cshtml" />
     <Content Include="Views\Courrier\AddNew.cshtml" />
     <Content Include="Views\Courrier\Index.cshtml" />
     <Content Include="Views\Courrier\Edit.cshtml" />

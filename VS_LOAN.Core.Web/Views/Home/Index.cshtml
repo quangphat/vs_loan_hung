@@ -1,25 +1,60 @@
-﻿@using System.Globalization
+@using System.Globalization
 @using System.Linq
+@using VS_LOAN.Core.Web.Helpers
 @model VS_LOAN.Core.Entity.Model.ShbFinanceDashboardModel
 @{
-    ViewBag.Title = "Tổng quan SHB Finance"; Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewBag.Title = "Tổng quan SHB Finance";
+    Layout = "~/Views/Shared/_Layout.cshtml";
     var today = DateTime.UtcNow.AddHours(7).Date;
     var days = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).ToList();
     var dailyMax = Math.Max(1, Model.Overview.DailyGroups.Where(x => string.CompareOrdinal(x.Name, today.AddDays(-6).ToString("yyyy-MM-dd")) >= 0).Select(x => x.Count).DefaultIfEmpty(1).Max());
+    var statusTotal = Math.Max(1, Model.Overview.StatusGroups.Sum(x => x.Count));
+    var circleLength = 339.292m;
+    var statusOffset = 0m;
+    var statusColors = new[] { "var(--crm-accent)", "#69ad91", "#b9cdc4", "#d5ab72", "#849cba", "#bc8b9e" };
+    var currentName = GlobalData.User == null ? "" : GlobalData.User.FullName;
 }
 <script>SetActiveMenu('@ViewBag.formindex', 2);</script>
 <div class="main-content-inner shb-page"><div class="page-content">
-    <div class="shb-page-header"><div><span class="admin-eyebrow">KHÔNG GIAN LÀM VIỆC</span><h1 class="shb-title">Tổng quan SHB Finance</h1><p class="shb-subtitle">Theo dõi tiến độ lead, nhật ký và ghi chú mới nhất trong phạm vi bạn quản lý.</p></div><div><a class="btn btn-default" href="@Url.Action("Reports", "SHBFinance")"><i class="fa fa-bar-chart"></i> Báo cáo</a> <a class="btn btn-primary" href="@Url.Action("CreateLead", "SHBFinance")"><i class="fa fa-plus"></i> Tạo lead</a></div></div>
+    <div class="crm-dashboard-heading">
+        <div><span class="admin-eyebrow">TỔNG QUAN CÔNG VIỆC</span><h1 class="shb-title">Tổng quan SHB Finance</h1><p>Chào @currentName, cùng nắm bắt tiến độ và công việc hôm nay.</p></div>
+        <div class="crm-dashboard-actions"><span class="crm-date-chip"><i class="fa fa-calendar-o" aria-hidden="true"></i>@today.ToString("dd/MM/yyyy")</span><a class="btn btn-default" href="@Url.Action("Reports", "SHBFinance")"><i class="fa fa-bar-chart" aria-hidden="true"></i>Báo cáo</a><a class="btn btn-primary" href="@Url.Action("CreateLead", "SHBFinance")"><i class="fa fa-plus" aria-hidden="true"></i>Tạo lead</a></div>
+    </div>
     @Html.Partial("~/Views/SHBFinance/_OverviewStats.cshtml", Model.Overview)
-    <div class="row"><div class="col-md-5"><section class="shb-card"><h2 class="shb-card-heading">Lead mới trong 7 ngày</h2><div class="shb-card-body">
-        @foreach (var day in days) {
-            var group = Model.Overview.DailyGroups.FirstOrDefault(x => x.Name == day.ToString("yyyy-MM-dd")); var count = group == null ? 0 : group.Count;
-            <div class="admin-bar-row"><span>@day.ToString("dd/MM")</span><div class="admin-bar"><span style="width:@((count * 100m / dailyMax).ToString("0.##", CultureInfo.InvariantCulture))%"></span></div><strong>@count</strong></div>
-        }
-    </div></section></div><div class="col-md-7"><section class="shb-card"><h2 class="shb-card-heading">Phân bố trạng thái lead</h2><div class="shb-card-body">
-        @foreach (var group in Model.Overview.StatusGroups) { <div class="admin-bar-row"><span>@group.Name</span><div class="admin-bar"><span style="width:@((Model.Overview.Summary.Total == 0 ? 0 : group.Count * 100m / Model.Overview.Summary.Total).ToString("0.##", CultureInfo.InvariantCulture))%"></span></div><strong>@group.Count</strong></div> }
-        @if (Model.Overview.StatusGroups.Count == 0) { <p class="shb-empty">Chưa có dữ liệu lead.</p> }
-    </div></section></div></div>
+    <div class="crm-dashboard-charts">
+        <section class="shb-card"><h2 class="shb-card-heading"><span>Hoạt động tiếp nhận lead</span><span class="crm-chart-caption">7 ngày gần đây</span></h2><div class="shb-card-body">
+            <div class="crm-daily-chart" role="img" aria-label="Số lead mới trong từng ngày của 7 ngày gần đây">
+            @foreach (var day in days)
+            {
+                var group = Model.Overview.DailyGroups.FirstOrDefault(x => x.Name == day.ToString("yyyy-MM-dd"));
+                var count = group == null ? 0 : group.Count;
+                <div class="crm-daily-column" title="@day.ToString("dd/MM/yyyy"): @count lead"><div class="crm-daily-track"><div class="crm-daily-bar" style="height:@((count * 100m / dailyMax).ToString("0.##", CultureInfo.InvariantCulture))%"><span>@count</span></div></div><small>@day.ToString("dd/MM")</small></div>
+            }
+            </div>
+        </div></section>
+        <section class="shb-card"><h2 class="shb-card-heading"><span>Phân bố trạng thái lead</span><a class="shb-heading-count" href="@Url.Action("Leads", "SHBFinance")">Chi tiết <i class="fa fa-angle-right" aria-hidden="true"></i></a></h2><div class="shb-card-body crm-status-distribution">
+            <svg class="crm-status-donut" viewBox="0 0 150 150" role="img" aria-label="Phân bố số lượng lead theo trạng thái">
+                <circle cx="75" cy="75" r="54" fill="none" stroke="var(--crm-border)" stroke-width="14" />
+                @for (var index = 0; index < Model.Overview.StatusGroups.Count; index++)
+                {
+                    var segment = Model.Overview.StatusGroups[index];
+                    var length = segment.Count * circleLength / statusTotal;
+                    <circle cx="75" cy="75" r="54" fill="none" stroke="@statusColors[index % statusColors.Length]" stroke-width="14" stroke-dasharray="@length.ToString("0.###", CultureInfo.InvariantCulture) @circleLength.ToString("0.###", CultureInfo.InvariantCulture)" stroke-dashoffset="@((-statusOffset).ToString("0.###", CultureInfo.InvariantCulture))" transform="rotate(-90 75 75)" />
+                    statusOffset += length;
+                }
+                <text x="75" y="74" text-anchor="middle" font-size="26" font-weight="650">@Model.Overview.Summary.Total.ToString("N0")</text>
+                <text x="75" y="93" text-anchor="middle" font-size="9" opacity=".5">TỔNG LEAD</text>
+            </svg>
+            <div class="crm-status-legend">
+                @for (var index = 0; index < Model.Overview.StatusGroups.Count; index++)
+                {
+                    var group = Model.Overview.StatusGroups[index];
+                    <div><i style="background:@statusColors[index % statusColors.Length]" aria-hidden="true"></i><span>@group.Name</span><strong>@group.Count</strong></div>
+                }
+                @if (Model.Overview.StatusGroups.Count == 0) { <p class="shb-empty">Chưa có dữ liệu lead.</p> }
+            </div>
+        </div></section>
+    </div>
     <section class="shb-card" id="recentLeads"><h2 class="shb-card-heading">Lead mới nhất <a class="shb-heading-count" href="@Url.Action("Leads", "SHBFinance")">Mở danh sách lead <i class="fa fa-arrow-right"></i></a></h2>
         @Html.Partial("~/Views/SHBFinance/_ReportLeadTable.cshtml", Model.Overview)
         <div class="admin-pagination"><span>@Model.Overview.Summary.Total lead · Trang @Model.Overview.Filter.Page / @Model.Overview.TotalPages</span><div>

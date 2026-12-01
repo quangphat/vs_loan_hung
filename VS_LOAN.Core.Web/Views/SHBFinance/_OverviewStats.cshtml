@@ -1,8 +1,8 @@
 @model VS_LOAN.Core.Entity.Model.ShbFinanceReportModel
 <div class="admin-kpis">
-    <div class="admin-kpi blue"><small>TỔNG SỐ LEAD</small><strong>@Model.Summary.Total.ToString("N0")</strong><p>Theo phạm vi tài khoản và bộ lọc</p></div>
-    <div class="admin-kpi"><small>CHỜ GỬI ĐỐI TÁC</small><strong>@Model.Summary.Draft.ToString("N0")</strong><p>Lead đã lưu, đang chờ xử lý</p></div>
-    <div class="admin-kpi"><small>ĐANG XỬ LÝ</small><strong>@Model.Summary.Processing.ToString("N0")</strong><p>Tiếp nhận, thẩm định và phê duyệt</p></div>
-    <div class="admin-kpi"><small>ĐÃ DUYỆT / GIẢI NGÂN</small><strong>@Model.Summary.Completed.ToString("N0")</strong><p>APPROVED · DISBURSMENT · SUCCESS</p></div>
+    <div class="admin-kpi blue"><span class="crm-kpi-icon"><i class="fa fa-folder-open-o" aria-hidden="true"></i></span><small>TỔNG SỐ LEAD</small><strong>@Model.Summary.Total.ToString("N0")</strong><p>Trong phạm vi tài khoản của bạn</p></div>
+    <div class="admin-kpi"><span class="crm-kpi-icon"><i class="fa fa-clock-o" aria-hidden="true"></i></span><small>CHỜ GỬI ĐỐI TÁC</small><strong>@Model.Summary.Draft.ToString("N0")</strong><p>Hồ sơ đã lưu và đang chờ gửi</p></div>
+    <div class="admin-kpi"><span class="crm-kpi-icon"><i class="fa fa-refresh" aria-hidden="true"></i></span><small>ĐANG XỬ LÝ</small><strong>@Model.Summary.Processing.ToString("N0")</strong><p>Tiếp nhận, thẩm định và phê duyệt</p></div>
+    <div class="admin-kpi"><span class="crm-kpi-icon"><i class="fa fa-check-circle-o" aria-hidden="true"></i></span><small>ĐÃ DUYỆT / GIẢI NGÂN</small><strong>@Model.Summary.Completed.ToString("N0")</strong><p>Hồ sơ đã được duyệt hoặc giải ngân</p></div>
 </div>
-<div class="shb-detail-status"><div><small>Tổng tiền vay đề xuất (VNĐ)</small><strong>@Model.Summary.ProposedAmount.ToString("N0")</strong></div><div><small>Lỗi / từ chối / hủy / trùng</small><strong>@Model.Summary.Failed.ToString("N0") lead</strong></div><div><small>Chỉ tiêu tiền vay</small><span>Số tiền đề xuất theo hồ sơ khách hàng.</span></div></div>
+<div class="shb-detail-status"><div><small>Tổng tiền vay đề xuất (VNĐ)</small><strong>@Model.Summary.ProposedAmount.ToString("N0")</strong></div><div><small>Lỗi / từ chối / hủy / trùng</small><strong>@Model.Summary.Failed.ToString("N0") lead</strong></div><div><small>Phạm vi thống kê</small><span>Theo tài khoản và bộ lọc đang áp dụng.</span></div></div>

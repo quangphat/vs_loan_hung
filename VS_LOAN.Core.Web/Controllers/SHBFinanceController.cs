@@ -160,6 +160,7 @@ namespace VS_LOAN.Core.Web.Controllers
                 return RedirectToAction("Index", "NoAuthorities");
 
             var model = new ShbFinanceLeadFormModel();
+            model.Lead.ScoreRange = "500-600";
             await SetOwnerDefaultsAsync(model.Lead);
             await LoadFormOptionsAsync(model);
             ViewBag.formindex = IndexMenu.M_14_2;

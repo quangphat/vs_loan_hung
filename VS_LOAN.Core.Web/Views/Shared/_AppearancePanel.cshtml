@@ -1,0 +1,52 @@
+@model VS_LOAN.Core.Web.Helpers.UserAppearanceSettings
+<button type="button" id="appearance-backdrop" class="crm-backdrop crm-appearance-backdrop" aria-label="Đóng tùy chỉnh giao diện" hidden></button>
+<section id="appearance-panel" class="crm-appearance" role="dialog" aria-modal="true" aria-labelledby="appearance-title" tabindex="-1" hidden>
+    <header class="crm-appearance-header"><div><span class="admin-eyebrow">DẤU ẤN CÁ NHÂN</span><h2 id="appearance-title">Giao diện của tôi</h2></div><button type="button" class="crm-icon-button" data-appearance-close aria-label="Đóng"><i class="fa fa-times" aria-hidden="true"></i></button></header>
+    <form id="appearance-form" action="@Url.Action("Save", "Appearance")" method="post">
+        @Html.AntiForgeryToken()
+        <div class="crm-appearance-body">
+            <p class="crm-appearance-intro">Tạo không gian làm việc phù hợp với bạn. Lựa chọn được lưu riêng theo tài khoản.</p>
+            <fieldset><legend>Chế độ hiển thị</legend><div class="crm-mode-options">
+                <label><input type="radio" name="ColorMode" value="light" checked="@(Model.ColorMode == "light" ? "checked" : null)" /><span><i class="fa fa-sun-o" aria-hidden="true"></i>Sáng</span></label>
+                <label><input type="radio" name="ColorMode" value="dark" checked="@(Model.ColorMode == "dark" ? "checked" : null)" /><span><i class="fa fa-moon-o" aria-hidden="true"></i>Tối</span></label>
+                <label><input type="radio" name="ColorMode" value="system" checked="@(Model.ColorMode == "system" ? "checked" : null)" /><span><i class="fa fa-desktop" aria-hidden="true"></i>Theo thiết bị</span></label>
+            </div></fieldset>
+            <fieldset><legend>Màu chủ đạo</legend><p>Áp dụng cho nút bấm, menu đang chọn và biểu đồ.</p><div class="crm-color-presets" role="group" aria-label="Bảng màu có sẵn">
+                <button type="button" data-accent="#176b55" style="--swatch:#176b55" aria-label="Xanh lá" title="Xanh lá"></button>
+                <button type="button" data-accent="#2563eb" style="--swatch:#2563eb" aria-label="Xanh dương" title="Xanh dương"></button>
+                <button type="button" data-accent="#7c3aed" style="--swatch:#7c3aed" aria-label="Tím" title="Tím"></button>
+                <button type="button" data-accent="#0891b2" style="--swatch:#0891b2" aria-label="Xanh ngọc" title="Xanh ngọc"></button>
+                <button type="button" data-accent="#c15c17" style="--swatch:#c15c17" aria-label="Cam đất" title="Cam đất"></button>
+                <button type="button" data-accent="#be185d" style="--swatch:#be185d" aria-label="Hồng" title="Hồng"></button>
+                <button type="button" data-accent="#475569" style="--swatch:#475569" aria-label="Xám" title="Xám"></button>
+                <button type="button" data-accent="#0f766e" style="--swatch:#0f766e" aria-label="Xanh cổ vịt" title="Xanh cổ vịt"></button>
+            </div></fieldset>
+            <label class="crm-custom-color-label" for="appearance-color-text">Hoặc chọn màu của bạn</label>
+            <div class="crm-custom-color"><input id="appearance-color-picker" type="color" value="@Model.AccentColor" aria-label="Bộ chọn màu" /><input id="appearance-color-text" type="text" name="AccentColor" value="@Model.AccentColor" pattern="#[0-9a-fA-F]{6}" maxlength="7" required spellcheck="false" aria-describedby="appearance-color-hint" /><span>HEX</span></div>
+            <small id="appearance-color-hint">Nhập mã màu gồm # và 6 ký tự, ví dụ #176b55.</small>
+            <fieldset class="crm-background-settings"><legend>Màu nền website</legend>
+                <label class="crm-background-toggle"><input id="appearance-use-background" type="checkbox" checked="@(!string.IsNullOrEmpty(Model.BackgroundColor) ? "checked" : null)" /> Dùng màu nền riêng</label>
+                <p>Bỏ chọn để màu nền tự đổi theo chế độ sáng hoặc tối.</p>
+                <div id="appearance-background-controls" hidden="@(string.IsNullOrEmpty(Model.BackgroundColor) ? "hidden" : null)">
+                    <div class="crm-color-presets crm-background-presets" role="group" aria-label="Màu nền có sẵn">
+                        <button type="button" data-background="#f4f7f8" style="--swatch:#f4f7f8;--swatch-ink:#20343c" aria-label="Nền xám sáng" title="Xám sáng"></button>
+                        <button type="button" data-background="#eef4ff" style="--swatch:#eef4ff;--swatch-ink:#20343c" aria-label="Nền xanh dương nhạt" title="Xanh dương nhạt"></button>
+                        <button type="button" data-background="#f4efff" style="--swatch:#f4efff;--swatch-ink:#20343c" aria-label="Nền tím nhạt" title="Tím nhạt"></button>
+                        <button type="button" data-background="#fff3e8" style="--swatch:#fff3e8;--swatch-ink:#20343c" aria-label="Nền kem" title="Kem"></button>
+                        <button type="button" data-background="#f0f7ee" style="--swatch:#f0f7ee;--swatch-ink:#20343c" aria-label="Nền xanh lá nhạt" title="Xanh lá nhạt"></button>
+                        <button type="button" data-background="#fceff4" style="--swatch:#fceff4;--swatch-ink:#20343c" aria-label="Nền hồng nhạt" title="Hồng nhạt"></button>
+                        <button type="button" data-background="#152228" style="--swatch:#152228" aria-label="Nền xám đậm" title="Xám đậm"></button>
+                        <button type="button" data-background="#0d171b" style="--swatch:#0d171b" aria-label="Nền tối" title="Tối"></button>
+                    </div>
+                    <label class="crm-custom-color-label" for="appearance-background-text">Hoặc chọn màu nền của bạn</label>
+                    <div class="crm-custom-color"><input id="appearance-background-picker" type="color" value="@(string.IsNullOrEmpty(Model.BackgroundColor) ? "#f4f7f8" : Model.BackgroundColor)" aria-label="Bộ chọn màu nền" /><input id="appearance-background-text" type="text" name="BackgroundColor" value="@Model.BackgroundColor" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" aria-label="Mã màu nền" /><span>HEX</span></div>
+                </div>
+            </fieldset>
+            <div class="crm-theme-preview"><span><i class="fa fa-check-circle" aria-hidden="true"></i>Xem trước trực tiếp</span><strong>Không gian làm việc của bạn</strong><p>Màu sắc thay đổi ngay trên trang. Nhấn “Lưu giao diện” để giữ lựa chọn.</p><div><span class="crm-preview-pill">Đang chọn</span><span class="crm-preview-button">Nút thao tác</span></div></div>
+            <p id="appearance-error" class="crm-appearance-error" role="alert" hidden></p>
+            <button type="button" id="appearance-reset" class="crm-text-button"><i class="fa fa-undo" aria-hidden="true"></i>Khôi phục mặc định</button>
+        </div>
+        <footer class="crm-appearance-actions"><button type="button" class="btn btn-default" data-appearance-close>Hủy</button><button type="submit" class="btn btn-primary" id="appearance-save"><i class="fa fa-check" aria-hidden="true"></i>Lưu giao diện</button></footer>
+    </form>
+</section>
+<div id="crm-toast" class="crm-toast" role="status" aria-live="polite" hidden></div>
