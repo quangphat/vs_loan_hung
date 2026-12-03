@@ -1,8 +1,43 @@
 # Truy cập SFinance từ CRM — thiết kế, mã chuẩn bị và vận hành
 
-Ngày cập nhật: 02/12/2026. **Người dùng đã chọn `sfinance.smartbank.com.vn` làm gateway website đối tác, chọn IP hiện tại `115.79.5.244/32` cho phạm vi truy cập và xác nhận chưa có chứng thư SSL.** Xác nhận trước đó về quyền truy cập trung gian và whitelist IP đối tác được giữ nguyên. Ngoại lệ HTTP/cùng origin chỉ dành cho localhost; Production vẫn tắt chuyển tiếp. Chưa có phiên đăng nhập SFinance được kiểm thử.
+Ngày cập nhật: **03/12/2026**. Trạng thái vận hành hiện tại là mục Nginx bên dưới. Người dùng đã xác nhận cho phép mọi IP mở gateway HTTPS, chỉ đăng nhập bằng tài khoản SFinance, và chấp thuận triển khai proxy cho cả website lẫn API. Các phần IIS/YARP và localhost phía sau ghi lại phương án chuẩn bị trước đây; không dùng chúng để bật thêm một gateway song song.
 
-## Trạng thái triển khai Production
+## Nginx Production hiện tại — website và API
+
+- Gateway: `https://sfinance.smartbank.com.vn/`, HTTP chuyển sang HTTPS. Nginx tại `C:\nginx`, service `VietStarNginx`; máy thực tế là Windows Server 2022. IP public đầu ra đã kiểm tra: `115.79.5.244`. CRM là ứng dụng .NET Framework 4.8 trên IIS, độc lập với gateway; không thêm SSO hoặc lưu thông tin đăng nhập đối tác vào CRM.
+- Website upstream cố định: `https://los-sale.sfinance.com.vn/`. API upstream cố định: `https://gateway-api-mobile.sfinance.com.vn/`. Tuyến `/__sfinance_api/` bỏ duy nhất prefix này trước khi chuyển tiếp, giữ method, query, body, Bearer Authorization và apiKey bản địa. Host/SNI đúng upstream; xác thực SSL và CA bundle được giữ bật. Origin, Referer và IP client được chuyển tiếp trung thực.
+- Hai API client Ky trong JavaScript công khai sử dụng NextAuth để lấy Bearer token, không bật cross-origin cookies. Vì vậy riêng tuyến API bỏ Cookie request và ẩn Set-Cookie response, giữ đúng hành vi cookie-free ban đầu và tránh gửi session/CSRF cookie của giao diện sang API. Cookie trên tuyến website vẫn hoạt động như trước. Không ghi mật khẩu, token, apiKey, cookie, body, URI hoặc query vào log chẩn đoán.
+- Nginx ánh xạ URL website và API gốc trong phản hồi website HTML/JavaScript/JSON/RSC/CSS phù hợp, không sửa response body của tuyến API hoặc binary. URL NextAuth trong JSON đăng xuất và form/metadata đăng nhập cũng được giữ trên gateway. Asset namespace `/__sfinance_assets_20261203_v1/_next/` được áp dụng cả HTML và webpack public path để các lazy chunk cũng tải bản mới. Phản hồi website được biến đổi dùng `private, no-store, max-age=0`, bỏ validator cũ; CSP/SRI và các kiểm soát bảo mật không bị vô hiệu hóa. Tab đã mở trước triển khai cần **Ctrl+F5** hoặc đóng rồi mở lại.
+- Cấu hình trong source: `tools/nginx/sfinance/conf/`. Năm file được deploy vào `C:\nginx\conf\snippets\`: `sfinance-proxy.conf`, `sfinance-web-transport.conf`, `sfinance-response-rewrite.conf`, `sfinance-api-proxy.conf`, `sfinance-diagnostics.conf`. Main config và các server block/proxy HRM, CRM giữ nguyên. Log JSON `C:\nginx\logs\sfinance-diagnostics.log` có thêm nhãn cố định `web`, `asset`, `api`, status/upstream status, timing và CF-Ray đã kiểm tra định dạng.
+- Giới hạn Nginx 100 MiB; WebSocket upgrade, streaming upload/download và các method HTTP được chuyển tiếp. Giới hạn và quy tắc nghiệp vụ phía SFinance vẫn do đối tác quyết định. Không cache API, không retry request nghiệp vụ, không thêm wildcard CORS hoặc làm giả header để vượt WAF.
+
+Kiểm thử trước triển khai: TLS preview riêng tại loopback, ba trang HTML và 28 JavaScript trả 200, không còn API origin cũ trong các script được kiểm tra; webpack và hai API client dùng prefix mới. Mock nội bộ đạt 95 assertions cho method/query/body/header, cô lập cookie, redirect, upload/download binary và WebSocket handshake. Các kết quả mock không chứng minh quyền truy cập API nghiệp vụ thật hoặc SignalR sau đăng nhập.
+
+Kiểm thử trên domain Production sau deploy cũng đạt: ba trang và 28 JavaScript trả 200, API origin cũ bằng 0, hai API client dùng prefix mới; ba CSS và logo PNG trả 200 với Content-Type đúng. HEAD ẩn danh API root trả 200, log xác nhận `route=api`, `upstream_status=200`, TLS 1.3 hợp lệ. Chứng cứ metadata tại `C:\nginx\reports\sfinance-api-20261203\`; service Running/Automatic, chỉ còn một master/một worker và các cổng test nội bộ đã đóng. **Ngày 03/12/2026, người dùng xác nhận đã tải được danh sách hồ sơ sau đăng nhập và refresh.** Đây là nghiệm thu từ phiên người dùng thật cho luồng danh sách hồ sơ; không suy rộng sang upload/download hoặc các luồng nghiệp vụ khác. Xác nhận được lưu tại `C:\nginx\reports\sfinance-api-20261203\user-acceptance.json`, không thu thập credential hoặc dữ liệu hồ sơ.
+
+**Sửa đăng xuất ngày 03/12/2026:** nút đăng xuất của đối tác gọi NextAuth với `callbackUrl: "/login"`; POST `/api/auth/signout` trả HTTP 200 và URL điều hướng nằm trong JSON, nên `proxy_redirect` không xử lý được. Trước sửa, phiên kiểm tra ẩn danh riêng tái hiện URL `https://los-sale.sfinance.com.vn/login`. Hai quy tắc có giới hạn trong `sfinance-response-rewrite.conf` chuyển URL website có dấu `/` và origin đứng riêng trong chuỗi JSON về gateway; trường hợp callback bị NextAuth từ chối vẫn giữ hành vi fallback gốc. Không đổi CSRF, Cookie, Origin/Referer, kiểm tra TLS hoặc cấu hình tuyến API. Preview và Production đều đạt 12/12 kiểm tra bằng cookie ẩn danh chỉ giữ trong bộ nhớ: JSON đăng xuất trả `https://sfinance.smartbank.com.vn/login`, trang login 200, provider/form URL giữ trên gateway, fallback không thoát domain. Chỉ file response rewrite có hash thay đổi; HRM/CRM và cấu hình chung giữ nguyên. Chứng cứ trước/sau tại `C:\nginx\reports\sfinance-logout-20261203\`. Cần người dùng xác nhận thao tác đăng xuất/đăng nhập lại trong trình duyệt; không coi kiểm tra ẩn danh là kiểm thử hủy phiên đã xác thực.
+
+Triển khai cấu hình từ root repository bằng PowerShell Administrator:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\nginx\sfinance\Deploy-SFinanceApiProxy.ps1
+```
+
+Script sao lưu toàn bộ `conf` trước khi thay đúng năm snippet, kiểm tra hash và `nginx -t`, rồi dùng SYSTEM reload helper hiện có. Readiness yêu cầu trang login 200 và asset namespace mới; có chờ tối đa 15 giây cho worker mới sau graceful reload, không chấp nhận response lỗi. Lỗi kiểm tra sẽ tự khôi phục năm snippet cũ và reload có kiểm tra. Bản đang hoạt động, gồm bản sửa đăng xuất, có manifest:
+
+`C:\nginx\backups\sfinance-api-20261203-084345Z-a9649f3f\api-deployment-state.json`
+
+Rollback đúng bản đang hoạt động:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\nginx\sfinance\Deploy-SFinanceApiProxy.ps1 -Rollback -BackupDirectory C:\nginx\backups\sfinance-api-20261203-084345Z-a9649f3f
+```
+
+Rollback từ chối ghi đè nếu năm file đã có chỉnh sửa mới hơn, kiểm tra hash bản sao, giữ nguyên shared config hiện tại và chạy `nginx -t` trước reload. Bản sao này khôi phục cấu hình API đã hoạt động trước sửa đăng xuất; lỗi thoát domain lúc đăng xuất sẽ xuất hiện lại. Sau rollback phải tải lại trang để bỏ JavaScript đang chạy từ phiên bản mới.
+
+Nghiệm thu bằng phiên người dùng: Ctrl+F5, mở danh sách hồ sơ; F12 Network phải thấy request `https://sfinance.smartbank.com.vn/__sfinance_api/web/1.0/e/v1/application/search?...` thay vì gọi trực tiếp tên miền API gốc. Xác minh phản hồi JSON, phân trang/tìm kiếm, đăng xuất/đăng nhập lại, upload/download và các luồng cần dùng. Không gửi HAR, Cookie, Authorization, apiKey hoặc mật khẩu vào chat/log. Nếu còn lỗi, lấy nhãn route/status/CF-Ray/thời gian từ log để SFinance đối chiếu WAF hoặc chính sách API. Không coi HEAD ẩn danh trả 200 là xác nhận API nghiệp vụ đã hoạt động.
+
+## Trạng thái chuẩn bị IIS/YARP ngày 02/12/2026 — lịch sử
 
 - CRM Release tại `C:\Users\Administrator\Desktop\shbfiance` đã được kiểm tra SHA256 của 1.609 file trong đợt publish ngày 01/12. IIS site `smbfinace` tiếp tục chạy với các binding HTTP đang có, gồm `crm.smartbank.com.vn`; trang đăng nhập CRM trả HTTP 200. Không đổi binding, database, khóa mã hóa hoặc branding CRM trong lần chuẩn bị gateway này.
 - DNS `sfinance.smartbank.com.vn` trỏ về `115.79.5.244`. Đã tạo riêng IIS site và app pool `sfinance-gateway`, root `C:\Users\Administrator\Desktop\sfinance-gateway`, binding `http *:80:sfinance.smartbank.com.vn`. Host này được tách khỏi binding mặc định của CRM. App pool dùng No Managed Code, quyền read/execute cho đúng pool; tắt IIS access logging và failed request tracing của site gateway.
