@@ -61,8 +61,10 @@ public static class SFinanceAccessTests
             var directory=Path.Combine(args[0],"VS_LOAN.Core.Web","App_Data","SFinance");
             foreach(var environment in new[] { "Development","Production" }) {
                 var options=JsonSFinanceSettings.ReadFrom(directory,environment);
-                if(environment=="Production")
-                    Check(!options.Enabled && !options.PartnerApprovalConfirmed && !options.AllowLocalCompatibilityTest && options.AccessMode=="Disabled","Production remains disabled independently of the local pilot");
+                if(environment=="Production") {
+                    Check(!options.Enabled && !options.ProxyCompatibilityConfirmed && !options.AllowLocalCompatibilityTest && options.AccessMode=="Disabled","Production remains disabled independently of the local pilot");
+                    Check(options.PartnerApprovalConfirmed && options.EgressWhitelistConfirmed && options.GatewayOrigin=="https://sfinance.smartbank.com.vn/","Production records the confirmed partner permission, whitelist and selected HTTPS gateway without enabling access");
+                }
                 else
                     Check(options.Enabled && options.PartnerApprovalConfirmed && options.EgressWhitelistConfirmed && options.AllowLocalCompatibilityTest && !options.ProxyCompatibilityConfirmed,"Development pilot records permission without claiming full compatibility");
             }

@@ -79,7 +79,8 @@ namespace VS_LOAN.Core.Web.Controllers
         }
 
         [CheckPermission(MangChucNang = new[] { (int)QuyenIndex.Public })]
-        public async Task<ActionResult> Leads(string freeText = null, string status = null)
+        public async Task<ActionResult> Leads(string freeText = null, string status = null,
+            int? groupId = null, DateTime? fromDate = null, DateTime? toDate = null)
         {
             if (!CanUseModule())
                 return RedirectToAction("Index", "NoAuthorities");
@@ -87,12 +88,32 @@ namespace VS_LOAN.Core.Web.Controllers
             var isAdmin = IsAdmin();
             var isTeamLead = IsTeamLead();
             var ownerIds = await GetOwnerScopeAsync();
-            var leads = await _repository.SearchLeadsAsync(isAdmin, ownerIds, freeText, status, null, null);
+            var groups = await _repository.GetLeadGroupsAsync(isAdmin, ownerIds);
+            fromDate = fromDate.HasValue ? fromDate.Value.Date : (DateTime?)null;
+            toDate = toDate.HasValue ? toDate.Value.Date : (DateTime?)null;
+            if (fromDate.HasValue && (fromDate.Value.Year < 1753 || fromDate.Value.Year > 9998))
+                ModelState.AddModelError("fromDate", "Ngày bắt đầu phải từ 01/01/1753 đến 31/12/9998.");
+            if (toDate.HasValue && (toDate.Value.Year < 1753 || toDate.Value.Year > 9998))
+                ModelState.AddModelError("toDate", "Ngày kết thúc phải từ 01/01/1753 đến 31/12/9998.");
+            if (fromDate.HasValue && toDate.HasValue && fromDate > toDate)
+                ModelState.AddModelError("fromDate", "Ngày bắt đầu không được sau ngày kết thúc.");
+            if ((freeText ?? string.Empty).Length > 250 || (status ?? string.Empty).Length > 50)
+                ModelState.AddModelError("freeText", "Bộ lọc vượt quá độ dài cho phép.");
+            if (groupId.HasValue && !groups.Any(x => x.Id == groupId.Value))
+                ModelState.AddModelError("groupId", "Nhóm không tồn tại hoặc nằm ngoài phạm vi được phép.");
+            // An invalid date or group must not silently fall back to an unfiltered query.
+            var leads = ModelState.IsValid
+                ? await _repository.SearchLeadsAsync(isAdmin, ownerIds, freeText, status, fromDate, toDate, groupId)
+                : new List<ShbFinanceLeadRecord>();
             var model = new ShbFinanceLeadListModel
             {
                 Leads = leads,
+                Groups = groups,
                 FreeText = freeText,
                 Status = status,
+                GroupId = groupId,
+                FromDate = fromDate,
+                ToDate = toDate,
                 IsAdmin = isAdmin,
                 IsTeamLead = isTeamLead,
                 Total = leads.Count,

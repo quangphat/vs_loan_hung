@@ -71,6 +71,15 @@ context = Context(); context.Request.Headers.Authorization = "Bearer partner-tok
 Check(policy.Evaluate(context, settings) == 200, "Explicit partner bearer policy can preserve Authorization");
 settings.PartnerCookieNames = ["ASP.NET_SessionId"];
 Check(policy.Evaluate(Context(), settings) == 503, "CRM cookie names cannot become an upstream allowlist");
+settings.PartnerCookieNames = ["VietStar.RememberedLogin"];
+Check(policy.Evaluate(Context(), settings) == 503, "The encrypted CRM remember-login cookie cannot become a partner cookie");
+settings = Ready(); settings.PartnerCookieNames = ["VietStar.RememberedLogin", "sf_session"];
+context = Context(); context.Request.Headers.Cookie = "VietStar.RememberedLogin=protected-crm-value; sf_session=partner-value";
+using (var isolatedRequest = new HttpRequestMessage())
+{
+    await new SafePartnerTransformer(settings).TransformRequestAsync(context, isolatedRequest, settings.UpstreamOrigin, CancellationToken.None);
+    Check(isolatedRequest.Headers.GetValues("Cookie").Single() == "sf_session=partner-value", "Remembered CRM credentials stay blocked even if mistakenly listed in partner configuration");
+}
 settings = Ready();
 settings.CompatibilityConfirmed = false;
 settings.AllowLocalCompatibilityTest = true;

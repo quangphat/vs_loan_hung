@@ -13,8 +13,8 @@ using VS_LOAN.Core.Nhibernate;
 namespace VS_LOAN.Core.Repository
 {
     /// <summary>
-    /// Persistence boundary for the SHB Finance lead module. All scope checks are repeated in
-    /// the stored procedures; the OwnerIds argument is only an optimisation/input for that scope.
+    /// Persistence boundary for the SHB Finance lead module. Every lead read and write
+    /// applies the caller's owner scope, including queries used to build filter choices.
     /// </summary>
     public class ShbFinanceRepository : BaseRepository
     {
@@ -208,25 +208,69 @@ namespace VS_LOAN.Core.Repository
             }
         }
 
+        public async Task<List<VS_LOAN.Core.Entity.OptionSimple>> GetLeadGroupsAsync(bool includeAll, string ownerIds)
+        {
+            // Membership determines the group, rather than permission assignments in NHAN_VIEN_CF.
+            // Keep these choices independent of the current search, status and date filters.
+            const string sql = @"SELECT g.ID Id,g.Ten Name FROM dbo.NHOM g
+                WHERE @IncludeAll=1 OR EXISTS (
+                    SELECT 1 FROM dbo.NHAN_VIEN_NHOM membership
+                    WHERE membership.Ma_Nhom=g.ID
+                      AND CHARINDEX(N','+CONVERT(NVARCHAR(20),membership.Ma_Nhan_Vien)+N',',N','+ISNULL(@OwnerIds,N'')+N',')>0)
+                ORDER BY g.Ten,g.ID;";
+            using (var con = GetConnection())
+                return (await con.QueryAsync<VS_LOAN.Core.Entity.OptionSimple>(sql,
+                    new { IncludeAll = includeAll, OwnerIds = ownerIds ?? string.Empty })).ToList();
+        }
+
         public async Task<List<ShbFinanceLeadRecord>> SearchLeadsAsync(
             bool includeAll,
             string ownerIds,
             string freeText,
             string status,
             DateTime? fromDate,
-            DateTime? toDate)
+            DateTime? toDate,
+            int? groupId = null)
         {
+            // DATETIME2 parameters support the full UI date range. Compute the exclusive
+            // upper bound once so a search includes the complete final day.
+            if (toDate.HasValue && toDate.Value.Date == DateTime.MaxValue.Date)
+                throw new ArgumentOutOfRangeException(nameof(toDate));
+            var sql = @"SELECT l.*,p.Name ProvinceName,d.Name DistrictName,h.Note LatestNote,
+                    COALESCE(NULLIF(creator.Ho_Ten,N''),N'#'+CONVERT(NVARCHAR(20),l.CreatedBy)) CreatedByName,
+                    STUFF((SELECT N', '+g.Ten FROM dbo.NHOM g
+                        WHERE EXISTS (SELECT 1 FROM dbo.NHAN_VIEN_NHOM membership
+                            WHERE membership.Ma_Nhom=g.ID AND membership.Ma_Nhan_Vien=l.OwnerUserId)
+                        ORDER BY g.Ten,g.ID FOR XML PATH(''),TYPE).value('.','nvarchar(max)'),1,2,N'') GroupName
+                FROM dbo.SHBFinanceLead l
+                LEFT JOIN dbo.SHBFinanceLocation p ON p.LocationType=1 AND p.Code=l.Province
+                LEFT JOIN dbo.SHBFinanceLocation d ON d.LocationType=2 AND d.Code=l.District AND d.ParentCode=l.Province
+                LEFT JOIN dbo.NHAN_VIEN creator ON creator.ID=l.CreatedBy
+                OUTER APPLY (SELECT TOP (1) history.Note FROM dbo.SHBFinanceLeadStatusHistory history
+                    WHERE history.LeadId=l.Id ORDER BY history.CreatedAt DESC,history.Id DESC) h
+                WHERE " + LeadScope + @"
+                  AND (NULLIF(@FreeText,N'') IS NULL OR l.LeadCode LIKE N'%'+@FreeText+N'%'
+                    OR l.FullName LIKE N'%'+@FreeText+N'%' OR l.PhoneNumber LIKE N'%'+@FreeText+N'%'
+                    OR l.NationalId LIKE N'%'+@FreeText+N'%' OR CONVERT(NVARCHAR(30),l.TsLeadId) LIKE N'%'+@FreeText+N'%')
+                  AND (NULLIF(@Status,N'') IS NULL OR l.Status=@Status)
+                  AND (@FromDate IS NULL OR l.CreatedAt>=@FromDate)
+                  AND (@ToDateExclusive IS NULL OR l.CreatedAt<@ToDateExclusive)
+                  AND (@GroupId IS NULL OR EXISTS (SELECT 1 FROM dbo.NHAN_VIEN_NHOM membership
+                    WHERE membership.Ma_Nhan_Vien=l.OwnerUserId AND membership.Ma_Nhom=@GroupId))
+                ORDER BY l.UpdatedAt DESC,l.Id DESC;";
+            var parameters = new DynamicParameters(new
+            {
+                IncludeAll = includeAll,
+                OwnerIds = ownerIds ?? string.Empty,
+                FreeText = freeText,
+                Status = status,
+                GroupId = groupId
+            });
+            parameters.Add("FromDate", fromDate.HasValue ? fromDate.Value.Date : (DateTime?)null, DbType.DateTime2);
+            parameters.Add("ToDateExclusive", toDate.HasValue ? toDate.Value.Date.AddDays(1) : (DateTime?)null, DbType.DateTime2);
             using (var con = GetConnection())
             {
-                var result = await con.QueryAsync<ShbFinanceLeadRecord>("sp_SHBFinance_Lead_Search", new
-                {
-                    IncludeAll = includeAll,
-                    OwnerIds = ownerIds ?? string.Empty,
-                    FreeText = freeText,
-                    Status = status,
-                    FromDate = fromDate,
-                    ToDate = toDate
-                }, commandType: CommandType.StoredProcedure);
+                var result = await con.QueryAsync<ShbFinanceLeadRecord>(sql, parameters);
                 return result.ToList();
             }
         }

@@ -1,11 +1,12 @@
 ﻿@using System
 @using VS_LOAN.Core.Entity.Model
+@using System.Globalization
 @model ShbFinanceLeadListModel
 @{
     ViewBag.Title = "SHB Finance - Quản lý lead";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
-<link href="@Url.Content("~/Content/css/shb-finance.css")" rel="stylesheet" />
+<link href="@Url.Content("~/Content/css/shb-finance.css?v=20261203.1")" rel="stylesheet" />
 <script type="text/javascript">SetActiveMenu('@ViewBag.formindex', 2);</script>
 
 <div class="main-content-inner shb-page">
@@ -38,12 +39,36 @@
         </div>
 
         <div class="shb-card">
-            <div class="shb-card-body shb-filter-bar">
-                <form method="get" action="@Url.Action("Leads", "SHBFinance")" class="form-inline">
+            <div class="shb-card-body shb-lead-filter-panel">
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    @Html.ValidationSummary(false, "Vui lòng kiểm tra lại bộ lọc.", new { @class = "alert alert-danger shb-filter-errors", role = "alert" })
+                }
+                <form method="get" action="@Url.Action("Leads", "SHBFinance")" class="shb-lead-filter-form">
                     <div class="form-group"><label for="freeText">Tìm kiếm</label><input id="freeText" name="freeText" value="@Model.FreeText" class="form-control" placeholder="Tên, SĐT, CMND/CCCD, mã lead" /></div>
                     <div class="form-group"><label for="status">Trạng thái</label><select id="status" name="status" class="form-control"><option value="">Tất cả trạng thái</option><option value="DRAFT" @(Model.Status == "DRAFT" ? "selected" : "")>DRAFT - Chờ đẩy</option><option value="UPLOADED" @(Model.Status == "UPLOADED" ? "selected" : "")>UPLOADED</option><option value="APPROVING" @(Model.Status == "APPROVING" ? "selected" : "")>APPROVING</option><option value="APPROVED" @(Model.Status == "APPROVED" ? "selected" : "")>APPROVED</option><option value="DISBURSMENT" @(Model.Status == "DISBURSMENT" ? "selected" : "")>DISBURSMENT</option><option value="REJECT" @(Model.Status == "REJECT" ? "selected" : "")>REJECT</option><option value="ERROR" @(Model.Status == "ERROR" ? "selected" : "")>ERROR</option></select></div>
-                    <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i> Lọc</button>
-                    <a class="btn btn-default" href="@Url.Action("Leads", "SHBFinance")">Xóa lọc</a>
+                    <div class="form-group">
+                        <label for="groupId">Nhóm phụ trách</label>
+                        <select id="groupId" name="groupId" class="form-control">
+                            <option value="">Tất cả nhóm</option>
+                            @foreach (var group in Model.Groups)
+                            {
+                                <option value="@group.Id" @(Model.GroupId == group.Id ? "selected" : "")>@group.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="fromDate">Từ ngày tạo</label>
+                        @Html.TextBox("fromDate", Model.FromDate.HasValue ? Model.FromDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null, new { type = "date", @class = "form-control", min = "1753-01-01", max = "9998-12-31" })
+                    </div>
+                    <div class="form-group">
+                        <label for="toDate">Đến ngày tạo</label>
+                        @Html.TextBox("toDate", Model.ToDate.HasValue ? Model.ToDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null, new { type = "date", @class = "form-control", min = "1753-01-01", max = "9998-12-31" })
+                    </div>
+                    <div class="shb-lead-filter-actions">
+                        <button class="btn btn-primary" type="submit"><i class="fa fa-search"></i> Lọc</button>
+                        <a class="btn btn-default" href="@Url.Action("Leads", "SHBFinance")">Xóa lọc</a>
+                    </div>
                 </form>
                 @if (Model.IsTeamLead)
                 {
@@ -64,11 +89,11 @@
             <div class="shb-card-heading"><span>Danh sách lead</span><span class="shb-heading-count">@Model.Total bản ghi</span></div>
             <div class="table-responsive">
                 <table class="table table-hover shb-table shb-lead-table">
-                    <thead><tr><th>Mã lead</th><th>Khách hàng</th>@if (Model.IsAdmin || Model.IsTeamLead) { <th>Người tạo</th> }<th>Địa bàn</th><th>Khoản vay</th><th>Trạng thái</th><th>Note callback</th><th>Cập nhật</th><th class="text-right">Thao tác</th></tr></thead>
+                    <thead><tr><th>Mã lead</th><th>Khách hàng</th><th>Tên nhóm</th><th>Người tạo</th><th>Ngày tạo</th><th>Địa bàn</th><th>Khoản vay</th><th>Trạng thái</th><th>Note callback</th><th>Cập nhật</th><th class="text-right">Thao tác</th></tr></thead>
                     <tbody>
                     @if (Model.Leads.Count == 0)
                     {
-                        <tr><td colspan="9" class="text-center shb-empty"><i class="fa fa-inbox"></i><br />Chưa có lead trong phạm vi của bạn.</td></tr>
+                        <tr><td colspan="11" class="text-center shb-empty"><i class="fa fa-inbox"></i><br />@(ViewData.ModelState.IsValid ? "Không tìm thấy lead phù hợp với bộ lọc trong phạm vi của bạn." : "Vui lòng kiểm tra lại bộ lọc để xem danh sách lead.")</td></tr>
                     }
                     @foreach (var item in Model.Leads)
                     {
@@ -78,12 +103,20 @@
                         <tr>
                             <td><a class="shb-lead-id" href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })">@item.LeadCode</a><small class="text-muted">Đối tác: @item.TsLeadId</small></td>
                             <td><strong>@item.FullName</strong><small>@maskedPhone</small></td>
-                            @if (Model.IsAdmin || Model.IsTeamLead) { <td>@item.OwnerUserName</td> }
+                            <td class="shb-lead-group">@(String.IsNullOrWhiteSpace(item.GroupName) ? "Chưa có nhóm" : item.GroupName)</td>
+                            <td>
+                                @(String.IsNullOrWhiteSpace(item.CreatedByName) ? "—" : item.CreatedByName)
+                                @if (item.CreatedBy != item.OwnerUserId && !String.IsNullOrWhiteSpace(item.OwnerUserName))
+                                {
+                                    <small>Phụ trách: @item.OwnerUserName</small>
+                                }
+                            </td>
+                            <td class="shb-lead-date"><time datetime="@item.CreatedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)">@item.CreatedAt.ToString("dd/MM/yyyy")<small>@item.CreatedAt.ToString("HH:mm")</small></time></td>
                             <td>@(String.IsNullOrWhiteSpace(item.ProvinceName) ? item.Province : item.ProvinceName)<small>@(String.IsNullOrWhiteSpace(item.DistrictName) ? item.District : item.DistrictName)</small></td>
                             <td>@item.LoanAmtPropose.ToString("N0")<small>@item.ProductCode / @(item.LoanTerm.HasValue ? item.LoanTerm.Value + " tháng" : "—")</small></td>
                             <td><span class="shb-lead-status shb-status-@status.ToLowerInvariant()">@status</span>@if (!String.IsNullOrWhiteSpace(item.LastErrorMessage)) { <small class="shb-error-text">@item.LastErrorMessage</small> }</td>
                             <td title="@noteText"><div style="max-width:220px; white-space:normal; word-break:break-word;">@noteText</div></td>
-                            <td>@item.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="shb-lead-date">@item.UpdatedAt.ToString("dd/MM/yyyy HH:mm")</td>
                             <td class="text-right shb-actions">
                                 <a class="btn btn-xs btn-default" title="Xem chi tiết" href="@Url.Action("LeadDetail", "SHBFinance", new { id = item.Id })"><i class="fa fa-eye"></i></a>
                                 <button type="button" class="btn btn-xs btn-default js-clone" data-id="@item.Id" title="Clone lead — tạo bản sao với mã mới"><i class="fa fa-copy"></i> Clone</button>

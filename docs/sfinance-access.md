@@ -1,14 +1,17 @@
 # Truy cập SFinance từ CRM — thiết kế, mã chuẩn bị và vận hành
 
-Ngày cập nhật: 01/12/2026. **Người dùng đã xác nhận đối tác cho phép truy cập trung gian, whitelist đúng IP `115.79.5.244` và chấp nhận dùng cùng origin HTTP chỉ để thử local, nhằm giữ `localhost:5055/sfinance/...`. Production vẫn tắt và không áp dụng ngoại lệ này.** Chưa có phiên đăng nhập SFinance được kiểm thử; các request kiểm tra/Chrome mới vẫn nhận HTTP 403 từ đối tác.
+Ngày cập nhật: 02/12/2026. **Người dùng đã chọn `sfinance.smartbank.com.vn` làm gateway website đối tác, chọn IP hiện tại `115.79.5.244/32` cho phạm vi truy cập và xác nhận chưa có chứng thư SSL.** Xác nhận trước đó về quyền truy cập trung gian và whitelist IP đối tác được giữ nguyên. Ngoại lệ HTTP/cùng origin chỉ dành cho localhost; Production vẫn tắt chuyển tiếp. Chưa có phiên đăng nhập SFinance được kiểm thử.
 
 ## Trạng thái triển khai Production
 
-- Đã triển khai CRM Release vào `C:\Users\Administrator\Desktop\shbfiance`, kiểm tra SHA256 của 1.605 file và khởi động IIS site `smbfinace`. Trang đăng nhập và CSS trả HTTP 200; endpoint session chỉ dùng local và file cấu hình App_Data trả 404. Cấu hình kết nối, khóa mã hóa và branding Production được giữ nguyên; manifest và kết quả ở `.verification/shbfiance-publish.json`, `.verification/shbfiance-deployment-result.json`.
-- Yêu cầu bật Production đã được tiếp nhận. Kiểm tra hiện tại: IIS chỉ có binding HTTP `*:80:`, không có chứng thư hợp lệ cho `crm.vietstargroup.vn`; không dùng chứng thư self-signed local cho Production. DNS CRM trỏ về `115.79.5.244`; hai tên dự kiến `sfinance.vietstargroup.vn` và `sfinance-gateway.vietstargroup.vn` chưa có bản ghi A. Chưa có hostname gateway và CIDR người dùng được xác định.
-- Đã publish riêng gateway Release tại `.verification/publish/sfinance-gateway-production`, 28 file; `web.config` đặt rõ `ASPNETCORE_ENVIRONMENT=Production`, không kèm `appsettings.Development.json`. Gói vẫn tắt forwarding và local facade, chưa gắn IIS hoặc mở cổng public. Runtime global đang có ASP.NET Core 6/7/8; cần chuẩn bị runtime/Hosting Bundle .NET 10 phù hợp trước khi chạy gói này bằng IIS. SDK portable dùng để build không thay thế việc chuẩn bị hosting Production.
-- Kiểm tra kết nối lúc **08:26:10 ngày 01/12/2026 (Việt Nam)**: IP đầu ra `115.79.5.244`, TLS hợp lệ, GET login đối tác vẫn HTTP **403**, `CF-Ray: a62e737dac51095c-HKG`. Báo cáo không chứa giá trị cookie/token: `.verification/sfinance-production-enable-connectivity.json`. Cần phía đối tác đối chiếu request này để xác định nguyên nhân; chưa kết luận whitelist sai.
-- Chưa bật chuyển tiếp đăng nhập trên HTTP Production. Cần cấu hình HTTPS CRM và gateway, giới hạn mạng người dùng, rồi kiểm thử cookie và tương thích thật trước khi bật các cờ tương ứng. Xác nhận quyền truy cập/whitelist trước đó của người dùng vẫn được giữ nguyên.
+- CRM Release tại `C:\Users\Administrator\Desktop\shbfiance` đã được kiểm tra SHA256 của 1.609 file trong đợt publish ngày 01/12. IIS site `smbfinace` tiếp tục chạy với các binding HTTP đang có, gồm `crm.smartbank.com.vn`; trang đăng nhập CRM trả HTTP 200. Không đổi binding, database, khóa mã hóa hoặc branding CRM trong lần chuẩn bị gateway này.
+- DNS `sfinance.smartbank.com.vn` trỏ về `115.79.5.244`. Đã tạo riêng IIS site và app pool `sfinance-gateway`, root `C:\Users\Administrator\Desktop\sfinance-gateway`, binding `http *:80:sfinance.smartbank.com.vn`. Host này được tách khỏi binding mặc định của CRM. App pool dùng No Managed Code, quyền read/execute cho đúng pool; tắt IIS access logging và failed request tracing của site gateway.
+- Gói Release mới ở `.verification/publish/sfinance-smartbank-20261202-101551`, môi trường Production, không có JSON Development. **`app_offline.htm` được giữ nguyên**: HTTP root và `/login?returnUrl=%2Flist-all` trả trang chờ **503**, không có form đăng nhập CRM, không đặt cookie và không forward sang đối tác. Không xóa trang chờ chỉ để bật gateway.
+- `PublicOrigin`/`GatewayOrigin` đã đặt thành `https://sfinance.smartbank.com.vn/`; `AllowedClientNetworks=["115.79.5.244/32"]`. Hai cờ approval/whitelist ghi nhận xác nhận của người dùng. `Enabled=false`, local facade tắt, compatibility/network-boundary/cookie review chưa được đánh dấu đạt. Production CRM giữ `AccessMode=Disabled`. Phạm vi CIDR trên chưa được kiểm tra qua kết nối HTTPS thật vào IIS.
+- Chưa có chứng thư SSL cho hostname này và chưa có binding 443. Runtime toàn hệ thống đang có ASP.NET Core 6/7/8, cần Hosting Bundle .NET 10 phù hợp trước khi chạy ứng dụng gateway trong IIS; SDK portable dùng để build không thay thế việc chuẩn bị hosting. Chưa cài runtime hoặc khởi động lại dịch vụ IIS toàn máy.
+- Kiểm tra kết nối lúc **10:12:16 ngày 02/12/2026 (Việt Nam)**: IP đầu ra `115.79.5.244`, kiểm tra TLS tới đối tác hợp lệ, GET login vẫn HTTP **403**, `CF-Ray: a6374c632eb41fa9-HKG`. Báo cáo `.verification/sfinance-smartbank-connectivity.json` không chứa giá trị cookie/token. Cần đối tác đối chiếu request để xác định nguyên nhân; chưa kết luận whitelist sai hoặc khẳng định tương thích reverse proxy.
+- Gateway build Release: 0 lỗi/0 warning; **84 kiểm tra gateway** và **37 kiểm tra truy cập từ CRM** đạt. Đã bổ sung chặn cookie `VietStar.RememberedLogin` để không chuyển thông tin ghi nhớ đăng nhập CRM sang đối tác. Các kiểm tra dùng transport giả; chưa thử đăng nhập, upload/download hoặc nghiệp vụ đối tác bằng tài khoản thật.
+- Manifest: `.verification/sfinance-smartbank-publish.json`, `.verification/sfinance-smartbank-deployment.json`; HTTP checks: `.verification/sfinance-smartbank-http-checks.json`. IIS backup: `SFinanceSmartBank-20261202-101744`; bản sao JSON Production CRM nằm tại `.verification/deploy-backups/sfinance-smartbank-20261202-101744/crm-appsettings.Production.json`.
 
 ## Trạng thái đang chạy trên máy local
 
@@ -276,7 +279,7 @@ Development hiện cần chứng thư do script local tạo và bind HTTPS 5444/
 
 ## 9. HTTPS và publish IIS Production
 
-**CRM đã được triển khai, gateway chưa được kích hoạt trên Production.** Tên gateway/domain chưa được quyết định; không tạo binding giả. Các bước HTTPS, giới hạn mạng và kiểm thử tương thích dưới đây chưa hoàn thành. Người dùng đã xác nhận quyền truy cập trung gian và whitelist IP.
+**CRM đã được triển khai; gateway đã có site riêng nhưng chỉ phục vụ trang chờ 503.** Host được chọn là `sfinance.smartbank.com.vn`, CIDR cấu hình là `115.79.5.244/32`. Chưa có HTTPS, Hosting Bundle .NET 10 và kiểm thử tương thích thực tế. Các cờ chuyển tiếp vẫn tắt dù quyền truy cập trung gian/whitelist đã được người dùng xác nhận.
 
 ### Điều kiện trước khi bật
 
@@ -311,6 +314,10 @@ Cài **ASP.NET Core Hosting Bundle .NET 10 bản vá được hỗ trợ** trên
 
 Không thêm rule rewrite proxy vào `Web.config` CRM. App_Data/settings và mặc định appsettings của gateway không chứa secret. Không kế thừa wildcard CORS hoặc các rule của CRM cho site gateway.
 
+Script chuẩn bị đã dùng: `tools/sfinance/Initialize-SFinanceProduction.ps1 -PublishedDirectory <gói-publish-trong-workspace>`. Script chỉ chấp nhận gói Production tắt forwarding, tạo backup IIS/JSON CRM, xác minh SHA256, tạo site/pool riêng với logging tắt và giữ `app_offline.htm`. Script từ chối ghi đè site/pool đã tồn tại. Không chạy script này để bật proxy; các điều kiện HTTPS, mạng và cookie cần được hoàn thành riêng.
+
+Nếu cần rollback lần tách hostname: dừng và gỡ **đúng** site/pool `sfinance-gateway` sau khi đối chiếu root/binding với manifest; giữ nguyên `smbfinace`. Khôi phục duy nhất JSON Production CRM từ đường dẫn backup trong manifest nếu chưa có chỉnh sửa mới hơn. Giữ lại thư mục artifact để đối chiếu. Backup IIS toàn bộ là phương án dự phòng, cần tránh ghi đè những cấu hình IIS khác đã đổi sau thời điểm backup.
+
 Tắt IIS access logging/FREB/body capture trên **site gateway**, hoặc thiết kế log đã loại query/path nhạy cảm trước khi bật. Tắt/loại trừ HTTP logging, APM dependency URL capture, ARR trace, stdout, packet capture có credential. Không thu HAR thật có cookie/token để đính kèm ticket. Ứng dụng chỉ xuất mã sự kiện lỗi cố định, không exception detail, URL, body, account, Cookie hoặc Authorization. Kiểm tra cả log hạ tầng/WAF được quản lý theo cùng yêu cầu không lưu credential.
 
 50 MiB là giới hạn chuẩn bị, chưa phải kích thước được đối tác hỗ trợ. Khi cần đổi phải đối chiếu IIS request limit, application limit, timeout, khả năng mạng và chính sách upload; không đặt unlimited. Không cache response credential và không bật shared output cache cho gateway.
@@ -329,7 +336,7 @@ Kết quả hiện tại:
 - Sau khi bật facade, smoke thật: login CRM cổng 5055 trả 200; URL SFinance yêu cầu login CRM (302); endpoint session nội bộ bị ẩn (404 ở 5055, 401 khi chưa có session ở 5056); returnUrl tuyệt đối bị chặn 400. Chrome test bằng cookie giả xác nhận vẫn giữ được Secure cookie trên HTTP localhost; không bỏ thuộc tính Secure.
 - Rollback bản facade đã chạy thử: dừng gateway/IIS Express local, khôi phục CRM HTTP 5055 trả 200, rồi khởi động lại bản prefix thành công. Các listener đang giữ là 5055/5056/5443/5444 trên 127.0.0.1.
 
-Không có migration database cho chức năng SFinance này. Chưa test redirect bằng phiên CRM đã đăng nhập thực tế sau restart; đã kiểm tra controller/filter/service và compile Razor. Đã publish/deploy CRM và chuẩn bị gói gateway như mục trạng thái Production; chưa thay HTTPS/binding/firewall Production, chưa đăng nhập SFinance hay kiểm thử nghiệp vụ đối tác. Báo cáo kết nối mới nhất `.verification/sfinance-production-enable-connectivity.json` ghi nhận hai xác nhận của người dùng và kết quả 403 thực tế.
+Không có migration database cho chức năng SFinance này. Chưa test redirect bằng phiên CRM đã đăng nhập thực tế sau restart; đã kiểm tra controller/filter/service và compile Razor. CRM đã publish/deploy; gateway Production hiện có site riêng chỉ phục vụ trang chờ như mục trạng thái đầu tài liệu. Chưa cấu hình HTTPS hoặc thay firewall, chưa đăng nhập SFinance hay kiểm thử nghiệp vụ đối tác. Báo cáo kết nối mới nhất `.verification/sfinance-smartbank-connectivity.json` ghi nhận các xác nhận của người dùng và kết quả 403 thực tế ngày 02/12/2026.
 
 | Mã | Ca kiểm thử / tiêu chí đạt | Trạng thái |
 |---|---|---|

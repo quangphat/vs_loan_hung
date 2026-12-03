@@ -99,7 +99,7 @@
         // Exact path matching is a fallback for legacy views without a valid menu index.
         var path = window.location.pathname.replace(/\/$/, '').toLowerCase();
         $(sidebar).find('a[href]').each(function () {
-            if (this.getAttribute('href') === '#') return;
+            if (this.getAttribute('href') === '#' || this.getAttribute('target') === '_blank' || this.origin !== window.location.origin) return;
             if (this.pathname.replace(/\/$/, '').toLowerCase() === path) {
                 $(sidebar).find('li').removeClass('active open');
                 $(sidebar).find('[aria-current]').removeAttr('aria-current');

@@ -81,6 +81,8 @@ namespace VS_LOAN.Core.Entity.Model
         public int OwnerUserId { get; set; }
         public string OwnerUserName { get; set; }
         public string OwnerTeamName { get; set; }
+        public string GroupName { get; set; }
+        public string CreatedByName { get; set; }
         public string FlowName { get; set; }
         public string Source { get; set; }
         public string FullName { get; set; }
@@ -154,11 +156,16 @@ namespace VS_LOAN.Core.Entity.Model
         public ShbFinanceLeadListModel()
         {
             Leads = new List<ShbFinanceLeadRecord>();
+            Groups = new List<VS_LOAN.Core.Entity.OptionSimple>();
         }
 
         public List<ShbFinanceLeadRecord> Leads { get; set; }
+        public List<VS_LOAN.Core.Entity.OptionSimple> Groups { get; set; }
         public string FreeText { get; set; }
         public string Status { get; set; }
+        public int? GroupId { get; set; }
+        public DateTime? FromDate { get; set; }
+        public DateTime? ToDate { get; set; }
         public bool IsAdmin { get; set; }
         public bool IsTeamLead { get; set; }
         public int Total { get; set; }

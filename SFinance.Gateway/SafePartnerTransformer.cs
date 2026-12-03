@@ -21,7 +21,7 @@ public class SafePartnerTransformer(GatewayOptions settings) : HttpTransformer
     };
 
     public static bool IsCrmCookie(string name) =>
-        new[] { "ASP.NET_SessionId", ".ASPXAUTH", "__RequestVerificationToken", "userName", "password" }
+        new[] { "ASP.NET_SessionId", ".ASPXAUTH", "__RequestVerificationToken", "VietStar.RememberedLogin", "userName", "password" }
             .Any(crm => name.Equals(crm, StringComparison.OrdinalIgnoreCase));
 
     public override async ValueTask TransformRequestAsync(HttpContext context, HttpRequestMessage request,

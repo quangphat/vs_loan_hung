@@ -22,14 +22,16 @@ namespace VS_LOAN.Core.Web.Helpers
         public string Href = "#";
         public string Icon = "";
         public int[] functionList = null;
+        public bool OpenInNewTab = false;
 
-        public SiteMenuItem(string text, string icon, string index, string href, int[] funcs)
+        public SiteMenuItem(string text, string icon, string index, string href, int[] funcs, bool openInNewTab = false)
         {
             this.Icon = icon;
             this.Text = text;
             this.Index = index;
             this.Href = href;
             this.functionList = funcs;
+            this.OpenInNewTab = openInNewTab;
         }
     }
 
@@ -134,7 +136,8 @@ namespace VS_LOAN.Core.Web.Helpers
                 new SiteMenuItem("Nhập lead", "", IndexMenu.M_14_2, ControllerRoles.Roles["shb_createlead"]._href, ControllerRoles.Roles["shb_createlead"]._mangChucNang),
                 new SiteMenuItem("Báo cáo", "", "14_8", "SHBFinance/Reports", new[] { (int)QuyenIndex.Public }),
                 new SiteMenuItem("Nhật ký API", "", IndexMenu.M_14_6, ControllerRoles.Roles["shb_apilogs"]._href, ControllerRoles.Roles["shb_apilogs"]._mangChucNang),
-                new SiteMenuItem("Thông báo", "", IndexMenu.M_14_7, ControllerRoles.Roles["shb_notifications"]._href, ControllerRoles.Roles["shb_notifications"]._mangChucNang)
+                new SiteMenuItem("Thông báo", "", IndexMenu.M_14_7, ControllerRoles.Roles["shb_notifications"]._href, ControllerRoles.Roles["shb_notifications"]._mangChucNang),
+                new SiteMenuItem("Truy cập SFinance", "", "14_9", "https://sfinance.smartbank.com.vn/", new[] { (int)QuyenIndex.Public }, openInNewTab: true)
             };
             if (GlobalData.User.UserType == (int)UserTypeEnum.Admin)
             {
@@ -243,7 +246,10 @@ namespace VS_LOAN.Core.Web.Helpers
                         if (openMenuLv2 == false)
                             menuTreeLv2.Append("<b class=\"arrow\"></b><ul class='submenu'>");
                         menuTreeLv2.Append("<li class='hover' id='" + menus[i].Index + "'>");
-                        menuTreeLv2.Append("<a  href='/" + menus[i].Href + "'>");
+                        if (menus[i].OpenInNewTab)
+                            menuTreeLv2.Append("<a href='" + HttpUtility.HtmlAttributeEncode(menus[i].Href) + "' target='_blank' rel='noopener noreferrer' title='Mở trong tab mới'>");
+                        else
+                            menuTreeLv2.Append("<a  href='/" + menus[i].Href + "'>");
                         menuTreeLv2.Append("<i class='menu-icon fa fa-caret-right'></i>");
                         menuTreeLv2.Append(menus[i].Text);
                         menuTreeLv2.Append("</a>");
