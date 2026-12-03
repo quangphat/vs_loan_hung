@@ -50,3 +50,6 @@
 /LoanRepository/bin
 /VietStar.Client/Upload
 /VS_LOAN.Core.Web/App_Data/UserAppearance
+
+# Local installer downloads
+/Downloads/*.exe
